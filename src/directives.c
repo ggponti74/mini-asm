@@ -385,6 +385,8 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
         return dc_error(line_num, "value '%s' is out of range for this size",
                         tok);
 
+      /* Z80 DW/DEFW use the CPU's little-endian byte order. The shared
+         dc.w directive deliberately retains its historical big-endian form. */
       if (z80_data && unit == 2) {
         buffer_write(buf, (uint8_t)(value & 0xFF));
         buffer_write(buf, (uint8_t)((value >> 8) & 0xFF));
