@@ -39,13 +39,31 @@ static size_t dc_unit(const char *token) {
   }
 }
 
+static int is_z80(void) {
+  const char *arch = opcodes_active_arch_name();
+  return arch && strcmp(arch, "z80") == 0;
+}
+
+static size_t z80_data_unit(const char *token) {
+  if (!is_z80()) return 0;
+  if (ci_equal(token, "DB") || ci_equal(token, "DEFB")) return 1;
+  if (ci_equal(token, "DW") || ci_equal(token, "DEFW")) return 2;
+  return 0;
+}
+
+static int z80_layout_directive(const char *token) {
+  return is_z80() && (ci_equal(token, "ORG") || ci_equal(token, "DS") ||
+                      ci_equal(token, "DEFS"));
+}
+
 int directive_is_equ(const char *token) { return ci_equal(token, "EQU"); }
 
 int directive_is_include(const char *token) { return ci_equal(token, "INCLUDE"); }
 
 int directive_is(const char *token) {
   return directive_is_equ(token) || directive_is_include(token) ||
-         dc_unit(token) != 0;
+         dc_unit(token) != 0 || z80_data_unit(token) != 0 ||
+         z80_layout_directive(token);
 }
 
 void directive_print_list(FILE *out) {
@@ -55,6 +73,10 @@ void directive_print_list(FILE *out) {
   fprintf(out, "  dc.b dc.w dc.l   define constant data (1, 2 or 4 bytes per value)\n");
   fprintf(out, "                   dc.b also takes strings: dc.b \"Hello\",13,10,0  ('...' works too;\n"
                "                   a doubled quote inside is one quote; no backslash escapes)\n");
+  if (is_z80())
+    fprintf(out, "  ORG addr         set the Z80 address (forward gaps are zero-filled)\n"
+                 "  DB/DEFB          define bytes; DW/DEFW define little-endian words\n"
+                 "  DS/DEFS n[,v]    reserve n bytes, optionally filled with byte v\n");
 }
 
 static int dc_error(size_t line_num, const char *fmt, const char *arg) {
@@ -164,6 +186,74 @@ static int emit_string(const char **pp, OutputBuffer *buf, const char *name,
   return 1;
 }
 
+static int parse_single_value(const char *p, long long *value) {
+  char token[64];
+  size_t n = 0;
+  while (*p && isspace((unsigned char)*p)) p++;
+  while (*p && *p != ',' && !isspace((unsigned char)*p)) {
+    if (n + 1 >= sizeof token) return 0;
+    token[n++] = *p++;
+  }
+  token[n] = '\0';
+  while (*p && isspace((unsigned char)*p)) p++;
+  if (!n || *p) return 0;
+  if (parse_number(token, value)) return 1;
+  if (is_identifier(token)) {
+    int32_t equ;
+    if (symtab_find_equ(token, &equ)) {
+      *value = equ;
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static int z80_layout_error(size_t line_num, const char *name,
+                            const char *message) {
+  fprintf(stderr, "Error in %s at line %zu: %s %s\n",
+          g_src_file, line_num, name, message);
+  return 1;
+}
+
+static int assemble_z80_layout(const char *name, const char *p,
+                               size_t line_num, OutputBuffer *buf,
+                               uint32_t code_base) {
+  long long count = 0, fill = 0;
+  if (ci_equal(name, "ORG")) {
+    if (!parse_single_value(p, &count) || count < 0 || count > 65535)
+      return z80_layout_error(line_num, name, "requires one address in 0..65535");
+    uint64_t current = (uint64_t)code_base + buf->size;
+    if ((uint64_t)count < current)
+      return z80_layout_error(line_num, name, "cannot move the location counter backwards");
+    while (current++ < (uint64_t)count) buffer_write(buf, 0);
+    return 0;
+  }
+
+  while (*p && isspace((unsigned char)*p)) p++;
+  const char *comma = strchr(p, ',');
+  if (comma) {
+    char count_token[64];
+    size_t n = (size_t)(comma - p);
+    if (!n || n >= sizeof count_token)
+      return z80_layout_error(line_num, name, "has an invalid size");
+    memcpy(count_token, p, n);
+    count_token[n] = '\0';
+    while (n && isspace((unsigned char)count_token[n - 1]))
+      count_token[--n] = '\0';
+    if (!parse_single_value(count_token, &count) ||
+        !parse_single_value(comma + 1, &fill))
+      return z80_layout_error(line_num, name, "requires size[,fill-byte]");
+  } else if (!parse_single_value(p, &count)) {
+    return z80_layout_error(line_num, name, "requires a size");
+  }
+  if (count < 0 || count > 65536 || fill < 0 || fill > 255)
+    return z80_layout_error(line_num, name, "size/fill value is out of range");
+  if ((uint64_t)code_base + buf->size + (uint64_t)count > 65536u)
+    return z80_layout_error(line_num, name, "extends beyond the Z80 address space");
+  for (long long i = 0; i < count; i++) buffer_write(buf, (uint8_t)fill);
+  return 0;
+}
+
 int directive_assemble(const char *code, const char *label, size_t line_num,
                        int pass, OutputBuffer *buf, uint32_t code_base) {
   const char *p = code;
@@ -226,7 +316,15 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     return 0;
   }
 
+  if (z80_layout_directive(name))
+    return assemble_z80_layout(name, p, line_num, buf, code_base);
+
   size_t unit = dc_unit(name);
+  int z80_data = 0;
+  if (unit == 0) {
+    unit = z80_data_unit(name);
+    z80_data = unit != 0;
+  }
   if (unit == 0)
     return -1; // not a directive
 
@@ -287,7 +385,14 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
         return dc_error(line_num, "value '%s' is out of range for this size",
                         tok);
 
-      emit_value(buf, value, unit);
+      /* Z80 DW/DEFW use the CPU's little-endian byte order. The shared
+         dc.w directive deliberately retains its historical big-endian form. */
+      if (z80_data && unit == 2) {
+        buffer_write(buf, (uint8_t)(value & 0xFF));
+        buffer_write(buf, (uint8_t)((value >> 8) & 0xFF));
+      } else {
+        emit_value(buf, value, unit);
+      }
     }
     count++;
 
