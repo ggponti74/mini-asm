@@ -46,7 +46,7 @@ DEFB 255,-1' \
 check_bytes "Z80 DW/DEFW little-endian words" \
     'DW $1234,0,65535
 DEFW -1' \
-    "34120000ffffffffff"
+    "34120000ffffffff"
 
 check_bytes "Z80 ORG, DS/DEFS, labels and forward references" \
     'COUNT EQU 2
