@@ -7,8 +7,8 @@
 
 #include "codegen.h"
 
-// True if `token` is a recognized directive name (EQU, dc.b, dc.w, dc.l;
-// case-insensitive).
+// True if `token` is a recognized directive name. Z80-only data and layout
+// directives are recognized only when the Z80 architecture is selected.
 int directive_is(const char *token);
 
 // True if `token` is the EQU directive (case-insensitive).
