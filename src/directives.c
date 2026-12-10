@@ -74,9 +74,9 @@ void directive_print_list(FILE *out) {
   fprintf(out, "                   dc.b also takes strings: dc.b \"Hello\",13,10,0  ('...' works too;\n"
                "                   a doubled quote inside is one quote; no backslash escapes)\n");
   if (is_z80())
-    fprintf(out, "  ORG addr         set the Z80 address (forward gaps are zero-filled)\\n"
-                 "  DB/DEFB          define bytes; DW/DEFW define little-endian words\\n"
-                 "  DS/DEFS n[,v]    reserve n bytes, optionally filled with byte v\\n");
+    fprintf(out, "  ORG addr         set the Z80 address (forward gaps are zero-filled)\n"
+                 "  DB/DEFB          define bytes; DW/DEFW define little-endian words\n"
+                 "  DS/DEFS n[,v]    reserve n bytes, optionally filled with byte v\n");
 }
 
 static int dc_error(size_t line_num, const char *fmt, const char *arg) {
