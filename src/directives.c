@@ -268,7 +268,7 @@ static int assemble_z80_layout(const char *name, const char *p,
   if (count < 0 || count > 65536 || fill < 0 || fill > 255)
     return z80_layout_error(line_num, name, "size/fill value is out of range");
   if ((uint64_t)code_base + buf->size + (uint64_t)count > 65536u)
-    return z80_layout_error(line_num, name, "extends beyond the Z80 address space");
+    return z80_layout_error(line_num, name, "extends beyond the 16-bit address space");
   for (long long i = 0; i < count; i++) buffer_write(buf, (uint8_t)fill);
   return 0;
 }
