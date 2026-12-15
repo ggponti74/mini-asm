@@ -444,8 +444,18 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
             ops[i].disp = (int32_t)value * displacement_sign;
           else
           {
-            fprintf(stderr, "Error in %s at line %zu: invalid or undefined displacement expression '%s'\n",
-                    g_src_file, line_num, ops[i].symbol);
+            if (strpbrk(ops[i].symbol, "+-*/%&|^~<>()") == NULL)
+            {
+              if (is_6501_indirect)
+                fprintf(stderr, "Error in %s at line %zu: undefined symbol '%s'\n",
+                        g_src_file, line_num, ops[i].symbol);
+              else
+                fprintf(stderr, "Error in %s at line %zu: undefined EQU constant '%s'\n",
+                        g_src_file, line_num, ops[i].symbol);
+            }
+            else
+              fprintf(stderr, "Error in %s at line %zu: invalid or undefined displacement expression '%s'\n",
+                      g_src_file, line_num, ops[i].symbol);
             ok = 0;
             break;
           }
