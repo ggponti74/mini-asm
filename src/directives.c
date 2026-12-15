@@ -43,6 +43,10 @@ static int is_z80(void) {
   const char *arch = opcodes_active_arch_name();
   return arch && strcmp(arch, "z80") == 0;
 }
+static int is_6501(void) {
+  const char *arch = opcodes_active_arch_name();
+  return arch && strcmp(arch, "6501") == 0;
+}
 
 static size_t z80_data_unit(const char *token) {
   if (!is_z80()) return 0;
@@ -55,6 +59,16 @@ static int z80_layout_directive(const char *token) {
   return is_z80() && (ci_equal(token, "ORG") || ci_equal(token, "DS") ||
                       ci_equal(token, "DEFS"));
 }
+static size_t m6501_data_unit(const char *token) {
+  if (!is_6501()) return 0;
+  if (ci_equal(token, "DB") || ci_equal(token, "BYTE")) return 1;
+  if (ci_equal(token, "DW") || ci_equal(token, "WORD")) return 2;
+  return 0;
+}
+static int m6501_layout_directive(const char *token) {
+  return is_6501() && (ci_equal(token, "ORG") || ci_equal(token, "DS") ||
+                       ci_equal(token, "RES"));
+}
 
 int directive_is_equ(const char *token) { return ci_equal(token, "EQU"); }
 
@@ -63,7 +77,8 @@ int directive_is_include(const char *token) { return ci_equal(token, "INCLUDE");
 int directive_is(const char *token) {
   return directive_is_equ(token) || directive_is_include(token) ||
          dc_unit(token) != 0 || z80_data_unit(token) != 0 ||
-         z80_layout_directive(token);
+         m6501_data_unit(token) != 0 || z80_layout_directive(token) ||
+         m6501_layout_directive(token);
 }
 
 void directive_print_list(FILE *out) {
@@ -77,6 +92,10 @@ void directive_print_list(FILE *out) {
     fprintf(out, "  ORG addr         set the Z80 address (forward gaps are zero-filled)\n"
                  "  DB/DEFB          define bytes; DW/DEFW define little-endian words\n"
                  "  DS/DEFS n[,v]    reserve n bytes, optionally filled with byte v\n");
+  if (is_6501())
+    fprintf(out, "  ORG addr         set the 6501 address (forward gaps are zero-filled)\n"
+                 "  DB/BYTE          define bytes; DW/WORD define little-endian words\n"
+                 "  DS/RES n[,v]     reserve n bytes, optionally filled with byte v\n");
 }
 
 static int dc_error(size_t line_num, const char *fmt, const char *arg) {
@@ -249,7 +268,7 @@ static int assemble_z80_layout(const char *name, const char *p,
   if (count < 0 || count > 65536 || fill < 0 || fill > 255)
     return z80_layout_error(line_num, name, "size/fill value is out of range");
   if ((uint64_t)code_base + buf->size + (uint64_t)count > 65536u)
-    return z80_layout_error(line_num, name, "extends beyond the Z80 address space");
+    return z80_layout_error(line_num, name, "extends beyond the 16-bit address space");
   for (long long i = 0; i < count; i++) buffer_write(buf, (uint8_t)fill);
   return 0;
 }
@@ -316,8 +335,11 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     return 0;
   }
 
-  if (z80_layout_directive(name))
+  if (z80_layout_directive(name) || m6501_layout_directive(name)) {
+    if (is_6501() && code_base > 65535u)
+      return z80_layout_error(line_num, name, "cannot be used with a base above $FFFF");
     return assemble_z80_layout(name, p, line_num, buf, code_base);
+  }
 
   size_t unit = dc_unit(name);
   int z80_data = 0;
@@ -325,6 +347,8 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     unit = z80_data_unit(name);
     z80_data = unit != 0;
   }
+  if (unit == 0)
+    unit = m6501_data_unit(name);
   if (unit == 0)
     return -1; // not a directive
 
@@ -387,7 +411,7 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
 
       /* Z80 DW/DEFW use the CPU's little-endian byte order. The shared
          dc.w directive deliberately retains its historical big-endian form. */
-      if (z80_data && unit == 2) {
+      if ((z80_data || is_6501()) && unit == 2) {
         buffer_write(buf, (uint8_t)(value & 0xFF));
         buffer_write(buf, (uint8_t)((value >> 8) & 0xFF));
       } else {
