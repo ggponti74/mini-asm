@@ -121,6 +121,13 @@ JP target+1
 target: NOP' \
     "dd7e04c3070000"
 
+check_bytes "Z80 instruction expressions accept embedded whitespace" z80 \
+    'BASE EQU 5
+LD A, BASE + 1
+LD BC, (BASE << 2) | 3
+LD A, (IX + BASE + 1)' \
+    "3e06011700dd7e06"
+
 expect_failure "EQU rejects division by zero" 6501 'BAD EQU 10 / 0'
 expect_failure "EQU rejects undefined constants" 6501 'BAD EQU MISSING + 1'
 expect_failure "data expressions reject undefined symbols" 6501 'DB MISSING + 1'
