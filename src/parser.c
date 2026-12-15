@@ -688,22 +688,6 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
       ops[count].symbol = copy_string(token);
       ops[count].is_immediate_prefix = false;
     } else {
-        ops[count].type = OPERAND_BAD;
-        ops[count].value.label = copy_string(token);
-      }
-    } else if (token[0] == '#') {
-      ops[count].type = OPERAND_IMMEDIATE;
-      ops[count].is_immediate_prefix = true;
-      ops[count].value.imm = 0;
-      if (!parse_immediate(token + 1, &ops[count].value.imm,
-                         &ops[count].symbol)) {
-        ops[count].type = OPERAND_BAD;
-        ops[count].value.label = copy_string(token);
-      }
-    } else if (is_6501_arch() && parse_immediate(token, &ops[count].value.imm, &ops[count].symbol)) {
-      ops[count].type = OPERAND_IMMEDIATE;
-      ops[count].is_immediate_prefix = false;
-    } else {
       ops[count].type = OPERAND_LABEL;
       ops[count].value.label = copy_string(token);
     }
