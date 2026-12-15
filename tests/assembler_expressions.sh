@@ -75,6 +75,12 @@ check_bytes "6501 ORG accepts arithmetic expressions" 6501 \
 NOP' \
     "00000000ea"
 
+check_bytes "6501 EQU expressions use earlier labels" 6501 \
+    'start: NOP
+ADDR EQU start + 2
+DW ADDR' \
+    "ea0200"
+
 check_bytes "Z80 expressions in EQU and data directives" z80 \
     'COUNT EQU 5 * 2
 DB COUNT + 1
