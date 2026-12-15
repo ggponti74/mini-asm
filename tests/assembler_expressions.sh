@@ -56,7 +56,12 @@ check_bytes "6501 expressions resolve forward labels in pass two" 6501 \
 start: NOP
 DS 2
 finish: NOP' \
-    "04ea0000ea"
+    "03ea0000ea"
+
+check_bytes "6501 ORG accepts arithmetic expressions" 6501 \
+    'ORG (1 << 2)
+NOP' \
+    "00000000ea"
 
 check_bytes "Z80 expressions in EQU and data directives" z80 \
     'COUNT EQU 5 * 2
