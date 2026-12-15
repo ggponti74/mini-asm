@@ -111,7 +111,15 @@ static int parse_z80_number(const char *token, int32_t *value, const char **symb
 {
   if (!token || !*token)
     return 0;
-  return parse_immediate(token, value, symbol);
+  if (parse_immediate(token, value, symbol))
+    return 1;
+  if (strpbrk(token, "+-*/%&|^~<>()") &&
+      (isalpha((unsigned char)token[0]) || token[0] == 95 ||
+       token[0] == 40 || token[0] == 36 || isdigit((unsigned char)token[0]))) {
+    *symbol = copy_string(token);
+    return *symbol != NULL;
+  }
+  return 0;
 }
 
 static int parse_z80_register(const char *s, int *reg)
@@ -659,12 +667,25 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
       ops[count].is_immediate_prefix = true;
       ops[count].value.imm = 0;
       if (!parse_immediate(token + 1, &ops[count].value.imm,
-                         &ops[count].symbol)) {
-        ops[count].type = OPERAND_BAD;
-        ops[count].value.label = copy_string(token);
+                           &ops[count].symbol)) {
+        if (strpbrk(token + 1, "+-*/%&|^~<>()") &&
+            (isalpha((unsigned char)token[1]) || token[1] == 95 ||
+             token[1] == 40 || token[1] == 36 || isdigit((unsigned char)token[1])))
+          ops[count].symbol = copy_string(token + 1);
+        if (!ops[count].symbol) {
+          ops[count].type = OPERAND_BAD;
+          ops[count].value.label = copy_string(token);
+        }
       }
     } else if (is_6501_arch() && parse_immediate(token, &ops[count].value.imm, &ops[count].symbol)) {
       ops[count].type = OPERAND_IMMEDIATE;
+      ops[count].is_immediate_prefix = false;
+    } else if (is_6501_arch() && strpbrk(token, "+-*/%&|^~<>()") &&
+               (isalpha((unsigned char)token[0]) || token[0] == 95 ||
+                token[0] == 40 || token[0] == 36 || isdigit((unsigned char)token[0]))) {
+      ops[count].type = OPERAND_IMMEDIATE;
+      ops[count].value.imm = 0;
+      ops[count].symbol = copy_string(token);
       ops[count].is_immediate_prefix = false;
     } else {
       ops[count].type = OPERAND_LABEL;

@@ -252,6 +252,11 @@ static int evaluate_expression(const char *text, int pass, uint32_t base, int la
   return !e.error && *e.p == '\0';
 }
 
+int directive_evaluate_expression(const char *text, uint32_t code_base,
+                                  long long *value) {
+  return evaluate_expression(text, 2, code_base, 1, 0, value);
+}
+
 // Data is laid out as on a real 68K: multi-byte values are emitted high byte
 // first (big-endian), whatever the target CPU. The code generators swap
 // words and longs on every memory access to match.

@@ -87,6 +87,40 @@ DB COUNT + 1
 DW (COUNT << 2) | 3' \
     "0b2b00"
 
+
+# Instruction operands share the expression evaluator used by EQU/data directives.
+check_bytes "6501 immediate instruction operand expressions" 6501 \
+    'BASE EQU 5
+LDA #BASE+1
+ADC #(BASE<<2)|3
+LDX #($20-1)' \
+    "a9066917a21f"
+
+check_bytes "6501 absolute instruction operands accept forward-label expressions" 6501 \
+    'LDA target+1
+JMP target+2
+target: NOP' \
+    "ad07004c0800ea"
+
+check_bytes "Z80 immediate instruction operand expressions" z80 \
+    'BASE EQU 5
+LD A,BASE+1
+LD BC,(BASE<<2)|3' \
+    "3e06011700"
+
+
+check_bytes "6501 indirect pointer instruction expressions" 6501 \
+    'LDA (target+1,X)
+target: NOP' \
+    "a103ea"
+
+check_bytes "Z80 indexed displacement and forward address expressions" z80 \
+    'OFFSET EQU 3
+LD A,(IX+OFFSET+1)
+JP target+1
+target: NOP' \
+    "dd7e04c30700ea"
+
 expect_failure "EQU rejects division by zero" 6501 'BAD EQU 10 / 0'
 expect_failure "EQU rejects undefined constants" 6501 'BAD EQU MISSING + 1'
 expect_failure "data expressions reject undefined symbols" 6501 'DB MISSING + 1'
