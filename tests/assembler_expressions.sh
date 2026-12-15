@@ -108,6 +108,19 @@ LD A,BASE+1
 LD BC,(BASE<<2)|3' \
     "3e06011700"
 
+
+check_bytes "6501 indirect pointer instruction expressions" 6501 \
+    'LDA (target+1,X)
+target: NOP' \
+    "a103ea"
+
+check_bytes "Z80 indexed displacement and forward address expressions" z80 \
+    'OFFSET EQU 3
+LD A,(IX+OFFSET+1)
+JP target+1
+target: NOP' \
+    "dd7e04c30700ea"
+
 expect_failure "EQU rejects division by zero" 6501 'BAD EQU 10 / 0'
 expect_failure "EQU rejects undefined constants" 6501 'BAD EQU MISSING + 1'
 expect_failure "data expressions reject undefined symbols" 6501 'DB MISSING + 1'
