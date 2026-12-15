@@ -58,6 +58,17 @@ DS 2
 finish: NOP' \
     "03ea0000ea"
 
+printf 'DB target - 256\nDS 200\ntarget: NOP\n' > "$TMP/source.asm"
+if "$ASM" -t 6501 -o "$TMP/out.bin" "$TMP/source.asm" >"$TMP/log" 2>&1 &&
+   [ "$(od -An -N1 -tx1 "$TMP/out.bin" | tr -d '[:space:]')" = "c9" ] &&
+   [ "$(wc -c < "$TMP/out.bin" | tr -d '[:space:]')" = "202" ]; then
+    pass=$((pass + 1))
+else
+    echo "FAIL   6501 forward expression range is checked after resolution"
+    sed 's/^/         /' "$TMP/log"
+    fail=$((fail + 1))
+fi
+
 check_bytes "6501 ORG accepts arithmetic expressions" 6501 \
     'ORG (1 << 2)
 NOP' \
