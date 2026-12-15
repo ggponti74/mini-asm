@@ -99,5 +99,13 @@ else
     fail=$((fail + 1))
 fi
 
+check_bytes "6501 ORG and DS accept previously defined labels" \
+    'ORG $0100
+start: NOP
+ORG start + 3
+DS start - $FE, $AA
+target: NOP' \
+    "000000aaaa00"
+
 echo "$pass ok, $fail failed"
 [ "$fail" -eq 0 ]
