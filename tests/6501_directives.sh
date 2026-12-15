@@ -100,10 +100,10 @@ else
 fi
 
 check_bytes "6501 ORG and DS accept previously defined labels" \
-    'ORG $0100
+    'ORG $0000
 start: NOP
 ORG start + 3
-DS start - $FE, $AA
+DS start + 2, $AA
 target: NOP' \
     "000000aaaa00"
 

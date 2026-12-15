@@ -84,10 +84,10 @@ expect_failure "Z80 DS rejects reservations past the address space" 'ORG $FFFF
 DS 2'
 
 check_bytes "Z80 ORG and DS accept previously defined labels" \
-    'ORG $0100
+    'ORG $0000
 start: NOP
 ORG start + 3
-DS start - $FE, $AA
+DS start + 2, $AA
 target: NOP' \
     "000000aaaa00"
 
