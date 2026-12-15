@@ -185,7 +185,7 @@ static long long expr_primary(ExprParser *e) {
   if (is_identifier(token)) {
     int32_t equ; size_t off;
     if (symtab_find_equ(token, &equ)) return equ;
-    if (e->resolve_labels && e->pass == 2 && symtab_find(token, &off)) {
+    if (e->resolve_labels && symtab_find(token, &off)) {
       v = (long long)e->code_base + (long long)off;
       if (is_6501()) v &= 0xFFFF;
       return v;
@@ -379,7 +379,7 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     const char *expression = p;
     if (*expression == '#') expression++;
     long long value;
-    if (!evaluate_expression(expression, pass, code_base, 0, 0, &value))
+    if (!evaluate_expression(expression, pass, code_base, 1, 0, &value))
       return equ_error(line_num, "has an invalid expression or references an undefined constant");
     if (value < INT32_MIN || value > INT32_MAX)
       return equ_error(line_num, "value is outside the signed 32-bit range");
