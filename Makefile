@@ -36,6 +36,7 @@ test: $(OUT)
 	sh tests/source_line_length.sh ./$(OUT)
 	sh tests/6501_long_symbol_operands.sh ./$(OUT)
 	sh tests/6501_directives.sh ./$(OUT)
+	sh tests/assembler_expressions.sh ./$(OUT)
 
 .PHONY: all clean test
 	
