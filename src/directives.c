@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,7 +84,7 @@ int directive_is(const char *token) {
 
 void directive_print_list(FILE *out) {
   fprintf(out, "Directives:\n");
-  fprintf(out, "  EQU              define an absolute constant: NAME EQU value\n");
+  fprintf(out, "  EQU              define an absolute constant: NAME EQU expression\n");
   fprintf(out, "  INCLUDE          assemble another source file at this location\n");
   fprintf(out, "  dc.b dc.w dc.l   define constant data (1, 2 or 4 bytes per value)\n");
   fprintf(out, "                   dc.b also takes strings: dc.b \"Hello\",13,10,0  ('...' works too;\n"
@@ -155,6 +156,102 @@ static int is_identifier(const char *s) {
   return 1;
 }
 
+typedef struct {
+  const char *p;
+  int pass;
+  uint32_t code_base;
+  int resolve_labels;
+  int allow_unresolved;
+  int error;
+} ExprParser;
+static void expr_space(ExprParser *e) { while (*e->p && isspace((unsigned char)*e->p)) e->p++; }
+static long long expr_or(ExprParser *e);
+static long long expr_primary(ExprParser *e) {
+  expr_space(e);
+  if (*e->p == '(') {
+    e->p++;
+    long long v = expr_or(e);
+    expr_space(e);
+    if (*e->p != ')') e->error = 1; else e->p++;
+    return v;
+  }
+  const char *start = e->p;
+  while (isalnum((unsigned char)*e->p) || *e->p == '_' || *e->p == 36) e->p++;
+  size_t n = (size_t)(e->p - start);
+  if (!n || n >= 128) { e->error = 1; return 0; }
+  char token[128]; memcpy(token, start, n); token[n] = '\0';
+  long long v;
+  if (parse_number(token, &v)) return v;
+  if (is_identifier(token)) {
+    int32_t equ; size_t off;
+    if (symtab_find_equ(token, &equ)) return equ;
+    if (e->resolve_labels && symtab_find(token, &off)) {
+      v = (long long)e->code_base + (long long)off;
+      if (is_6501()) v &= 0xFFFF;
+      return v;
+    }
+    if (e->allow_unresolved) return 0;
+  }
+  e->error = 1; return 0;
+}
+static long long expr_unary(ExprParser *e) {
+  expr_space(e);
+  if (*e->p == '+') { e->p++; return expr_unary(e); }
+  if (*e->p == '-') { e->p++; long long v = expr_unary(e); if (v == LLONG_MIN) { e->error = 1; return 0; } return -v; }
+  if (*e->p == '~') { e->p++; return ~expr_unary(e); }
+  return expr_primary(e);
+}
+static long long expr_mul(ExprParser *e) {
+  long long v = expr_unary(e);
+  for (;;) {
+    expr_space(e); char op = *e->p;
+    if (op != '*' && op != '/' && op != '%') return v;
+    e->p++; long long rhs = expr_unary(e);
+    if (op == '*') { long long r; if (__builtin_mul_overflow(v, rhs, &r)) e->error = 1; else v = r; }
+    else if (!rhs || (v == LLONG_MIN && rhs == -1)) e->error = 1;
+    else v = op == '/' ? v / rhs : v % rhs;
+  }
+}
+static long long expr_add(ExprParser *e) {
+  long long v = expr_mul(e);
+  for (;;) {
+    expr_space(e); char op = *e->p;
+    if (op != '+' && op != '-') return v;
+    e->p++; long long rhs = expr_mul(e), r;
+    int bad = op == '+' ? __builtin_add_overflow(v, rhs, &r) : __builtin_sub_overflow(v, rhs, &r);
+    if (bad) e->error = 1; else v = r;
+  }
+}
+static long long expr_shift(ExprParser *e) {
+  long long v = expr_add(e);
+  for (;;) {
+    expr_space(e);
+    int l = e->p[0] == '<' && e->p[1] == '<', r = e->p[0] == '>' && e->p[1] == '>';
+    if (!l && !r) return v;
+    e->p += 2; long long n = expr_add(e);
+    if (n < 0 || n > 63) e->error = 1;
+    else if (l) v = (long long)((unsigned long long)v << n);
+    else v >>= n;
+  }
+}
+static long long expr_and(ExprParser *e) {
+  long long v = expr_shift(e);
+  for (;;) { expr_space(e); if (*e->p != '&' || e->p[1] == '&') return v; e->p++; v &= expr_shift(e); }
+}
+static long long expr_xor(ExprParser *e) {
+  long long v = expr_and(e);
+  for (;;) { expr_space(e); if (*e->p != '^') return v; e->p++; v ^= expr_and(e); }
+}
+static long long expr_or(ExprParser *e) {
+  long long v = expr_xor(e);
+  for (;;) { expr_space(e); if (*e->p != '|' || e->p[1] == '|') return v; e->p++; v |= expr_xor(e); }
+}
+static int evaluate_expression(const char *text, int pass, uint32_t base, int labels, int unresolved, long long *value) {
+  ExprParser e = {text, pass, base, labels, unresolved, 0};
+  *value = expr_or(&e); expr_space(&e);
+  return !e.error && *e.p == '\0';
+}
+
 // Data is laid out as on a real 68K: multi-byte values are emitted high byte
 // first (big-endian), whatever the target CPU. The code generators swap
 // words and longs on every memory access to match.
@@ -206,25 +303,7 @@ static int emit_string(const char **pp, OutputBuffer *buf, const char *name,
 }
 
 static int parse_single_value(const char *p, long long *value) {
-  char token[64];
-  size_t n = 0;
-  while (*p && isspace((unsigned char)*p)) p++;
-  while (*p && *p != ',' && !isspace((unsigned char)*p)) {
-    if (n + 1 >= sizeof token) return 0;
-    token[n++] = *p++;
-  }
-  token[n] = '\0';
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (!n || *p) return 0;
-  if (parse_number(token, value)) return 1;
-  if (is_identifier(token)) {
-    int32_t equ;
-    if (symtab_find_equ(token, &equ)) {
-      *value = equ;
-      return 1;
-    }
-  }
-  return 0;
+  return evaluate_expression(p, 1, 0, 0, 0, value);
 }
 
 static int z80_layout_error(size_t line_num, const char *name,
@@ -297,29 +376,11 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     if (!*p)
       return equ_error(line_num, "requires a numeric value");
 
-    char value_token[64];
-    size_t value_len = 0;
-    while (*p && !isspace((unsigned char)*p) && *p != ',') {
-      if (value_len < sizeof value_token - 1)
-        value_token[value_len++] = *p;
-      p++;
-    }
-    value_token[value_len] = '\0';
-    while (*p && isspace((unsigned char)*p))
-      p++;
-    if (*p)
-      return equ_error(line_num, "takes exactly one numeric value");
-
-    const char *number_token = value_token[0] == '#' ? value_token + 1 : value_token;
+    const char *expression = p;
+    if (*expression == '#') expression++;
     long long value;
-    if (!parse_number(number_token, &value)) {
-      if (!is_identifier(number_token))
-        return dc_error(line_num, "invalid EQU value '%s'", value_token);
-      int32_t prior_value;
-      if (!symtab_find_equ(number_token, &prior_value))
-        return dc_error(line_num, "undefined EQU value '%s'", number_token);
-      value = prior_value;
-    }
+    if (!evaluate_expression(expression, pass, code_base, 1, 0, &value))
+      return equ_error(line_num, "has an invalid expression or references an undefined constant");
     if (value < INT32_MIN || value > INT32_MAX)
       return equ_error(line_num, "value is outside the signed 32-bit range");
     if (pass == 1) {
@@ -369,45 +430,23 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
       if (!emit_string(&p, buf, name, line_num))
         return 1;
     } else {
-      // One value: everything up to a comma, whitespace or end of line.
-      char tok[64];
-      size_t len = 0;
-      while (*p && *p != ',' && !isspace((unsigned char)*p)) {
-        if (len < sizeof tok - 1)
-          tok[len++] = *p;
-        p++;
-      }
-      tok[len] = '\0';
-      if (len == 0)
-        return dc_error(line_num, "%s: expected a value", name);
-
+      // One expression: consume through the next comma, allowing spaces.
+      const char *start = p;
+      while (*p && *p != ',') p++;
+      size_t len = (size_t)(p - start);
+      while (len && isspace((unsigned char)start[len - 1])) len--;
+      while (len && isspace((unsigned char)*start)) { start++; len--; }
+      if (!len) return dc_error(line_num, "%s: expected a value", name);
+      char expression[256];
+      if (len >= sizeof expression) return dc_error(line_num, "%s: expression is too long", name);
+      memcpy(expression, start, len); expression[len] = '\0';
       long long value = 0;
-      if (tok[0] == '#') {
-        return dc_error(line_num, "%s values don't take '#'", name);
-      } else if (parse_number(tok, &value)) {
-        /* literal */
-      } else if (is_identifier(tok)) {
-        if (pass == 2) {
-          int32_t equ_value;
-          if (symtab_find_equ(tok, &equ_value)) {
-            value = equ_value;
-          } else {
-            size_t off;
-            if (!symtab_find(tok, &off))
-              return dc_error(line_num, "undefined label '%s'", tok);
-            value = (long long)code_base + (long long)off;
-            const char *arch = opcodes_active_arch_name();
-            if (arch && strcmp(arch, "6501") == 0)
-              value &= 0xFFFF;
-          }
-        }
-      } else {
-        return dc_error(line_num, "invalid value '%s'", tok);
-      }
+      if (!evaluate_expression(expression, pass, code_base, 1, pass == 1, &value))
+        return dc_error(line_num, "invalid or undefined expression '%s'", expression);
 
-      if (!in_range(value, unit))
+      if (pass == 2 && !in_range(value, unit))
         return dc_error(line_num, "value '%s' is out of range for this size",
-                        tok);
+                        expression);
 
       /* Z80 DW/DEFW use the CPU's little-endian byte order. The shared
          dc.w directive deliberately retains its historical big-endian form. */
