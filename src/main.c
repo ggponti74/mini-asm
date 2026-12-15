@@ -410,19 +410,15 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
       {
         if (pass == 2)
         {
-          int32_t value;
-          size_t off;
-          if (symtab_find_equ(ops[i].symbol, &value))
+          long long value;
+          if (directive_evaluate_expression(ops[i].symbol, code_base, &value) &&
+              value >= INT32_MIN && value <= UINT32_MAX)
           {
-            ops[i].value.imm = value;
-          }
-          else if (symtab_find(ops[i].symbol, &off))
-          {
-            ops[i].value.imm = resolve_label_address(code_base, off);
+            ops[i].value.imm = (int32_t)(uint32_t)value;
           }
           else
           {
-            fprintf(stderr, "Error in %s at line %zu: undefined symbol '%s'\n", g_src_file,
+            fprintf(stderr, "Error in %s at line %zu: invalid or undefined operand expression '%s'\n", g_src_file,
                     line_num, ops[i].symbol);
             ok = 0;
             break;
@@ -442,20 +438,14 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
                                 ops[i].disp < 0 ? -1 : 1;
         if (ops[i].symbol && pass == 2)
         {
-          int32_t value;
-          size_t off;
-          if (symtab_find_equ(ops[i].symbol, &value))
-            ops[i].disp = (is_z80_indexed || is_z80_sp_relative) ? value * displacement_sign : value;
-          else if (is_6501_indirect && symtab_find(ops[i].symbol, &off))
-            ops[i].disp = resolve_label_address(code_base, off);
+          long long value;
+          if (directive_evaluate_expression(ops[i].symbol, code_base, &value) &&
+              value >= INT32_MIN && value <= INT32_MAX)
+            ops[i].disp = (int32_t)value * displacement_sign;
           else
           {
-            if (is_6501_indirect)
-              fprintf(stderr, "Error in %s at line %zu: undefined symbol '%s'\n",
-                      g_src_file, line_num, ops[i].symbol);
-            else
-              fprintf(stderr, "Error in %s at line %zu: undefined EQU constant '%s'\n",
-                      g_src_file, line_num, ops[i].symbol);
+            fprintf(stderr, "Error in %s at line %zu: invalid or undefined displacement expression '%s'\n",
+                    g_src_file, line_num, ops[i].symbol);
             ok = 0;
             break;
           }
