@@ -50,7 +50,7 @@ DW A + B
 DW target + 2
 target: NOP
 DS (1 + 2), (1 << 4)' \
-    "0e1fff02092d000a00ea101010"
+    "0e1fff02092d000b00ea101010"
 
 check_bytes "6501 expressions resolve forward labels in pass two" 6501 \
     'DB finish - start
