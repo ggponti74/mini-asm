@@ -119,7 +119,7 @@ check_bytes "Z80 indexed displacement and forward address expressions" z80 \
 LD A,(IX+OFFSET+1)
 JP target+1
 target: NOP' \
-    "dd7e04c30700ea"
+    "dd7e04c3070000"
 
 expect_failure "EQU rejects division by zero" 6501 'BAD EQU 10 / 0'
 expect_failure "EQU rejects undefined constants" 6501 'BAD EQU MISSING + 1'
