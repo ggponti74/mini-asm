@@ -197,7 +197,7 @@ static long long expr_primary(ExprParser *e) {
 static long long expr_unary(ExprParser *e) {
   expr_space(e);
   if (*e->p == '+') { e->p++; return expr_unary(e); }
-  if (*e->p == '-') { e->p++; long long v = expr_unary(e); if (v == LLONG_MIN) e->error = 1; return -v; }
+  if (*e->p == '-') { e->p++; long long v = expr_unary(e); if (v == LLONG_MIN) { e->error = 1; return 0; } return -v; }
   if (*e->p == '~') { e->p++; return ~expr_unary(e); }
   return expr_primary(e);
 }
