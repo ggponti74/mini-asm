@@ -53,7 +53,7 @@ DS 2,$AA
 RES 1
 target: DW target
 JMP target' \
-    "eaaaaa0006004c0600"
+    "eaaaaa0004004c0400"
 
 printf 'ORG $0100\nstart: NOP\nJMP start\n' > "$TMP/source.asm"
 if "$ASM" -t 6501 --base 256 -o "$TMP/out.bin" "$TMP/source.asm" >"$TMP/log" 2>&1 &&
