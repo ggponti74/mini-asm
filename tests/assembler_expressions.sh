@@ -67,7 +67,7 @@ check_bytes "Z80 expressions in EQU and data directives" z80 \
     'COUNT EQU 5 * 2
 DB COUNT + 1
 DW (COUNT << 2) | 3' \
-    "0b5300"
+    "0b2b00"
 
 expect_failure "EQU rejects division by zero" 6501 'BAD EQU 10 / 0'
 expect_failure "EQU rejects undefined constants" 6501 'BAD EQU MISSING + 1'
