@@ -654,7 +654,8 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
       ops[count].type = reglist == 1 ? OPERAND_REGLIST : OPERAND_BAD;
       if (reglist != 1)
         ops[count].value.label = copy_string(token);
-    } else if ((disp_kind = parse_displacement(token, &ops[count].disp, &ops[count].symbol, &reg)) != 0) {
+    } else if (!(is_6501_arch() && token[0] == '#') &&
+               (disp_kind = parse_displacement(token, &ops[count].disp, &ops[count].symbol, &reg)) != 0) {
       if (disp_kind == 1) {
         ops[count].type = OPERAND_DISP;
         ops[count].value.reg = reg;
