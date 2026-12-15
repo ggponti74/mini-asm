@@ -404,12 +404,15 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
 
   size_t unit = dc_unit(name);
   int z80_data = 0;
+  int m6501_data = 0;
   if (unit == 0) {
     unit = z80_data_unit(name);
     z80_data = unit != 0;
   }
-  if (unit == 0)
+  if (unit == 0) {
     unit = m6501_data_unit(name);
+    m6501_data = unit != 0;
+  }
   if (unit == 0)
     return -1; // not a directive
 
@@ -448,9 +451,9 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
         return dc_error(line_num, "value '%s' is out of range for this size",
                         expression);
 
-      /* Z80 DW/DEFW use the CPU's little-endian byte order. The shared
-         dc.w directive deliberately retains its historical big-endian form. */
-      if ((z80_data || is_6501()) && unit == 2) {
+      /* Target-specific DW/DEFW/WORD directives use CPU byte order.
+         The shared dc.w directive retains its historical big-endian form. */
+      if ((z80_data || m6501_data) && unit == 2) {
         buffer_write(buf, (uint8_t)(value & 0xFF));
         buffer_write(buf, (uint8_t)((value >> 8) & 0xFF));
       } else {

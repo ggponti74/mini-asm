@@ -77,5 +77,27 @@ RES 2'
 expect_failure "6501 DB rejects out-of-range values" 'DB 256'
 expect_failure "6501 WORD rejects out-of-range values" 'WORD 65536'
 
+# The shared dc.w directive remains big-endian, while the 6501-specific
+# DW/WORD directives use the CPU's little-endian byte order.
+printf 'dc.w target\ntarget: NOP\n' > "$TMP/source.asm"
+if "$ASM" -t 6501 --base 65535 -o "$TMP/out.bin" "$TMP/source.asm" >"$TMP/log" 2>&1 &&
+   [ "$(od -An -v -tx1 "$TMP/out.bin" | tr -d '[:space:]')" = "0001ea" ]; then
+    pass=$((pass + 1))
+else
+    echo "FAIL   6501 dc.w label across address wrap remains big-endian"
+    sed 's/^/         /' "$TMP/log"
+    fail=$((fail + 1))
+fi
+
+printf 'DW target\ntarget: NOP\n' > "$TMP/source.asm"
+if "$ASM" -t 6501 --base 65535 -o "$TMP/out.bin" "$TMP/source.asm" >"$TMP/log" 2>&1 &&
+   [ "$(od -An -v -tx1 "$TMP/out.bin" | tr -d '[:space:]')" = "0100ea" ]; then
+    pass=$((pass + 1))
+else
+    echo "FAIL   6501 DW label across address wrap is little-endian"
+    sed 's/^/         /' "$TMP/log"
+    fail=$((fail + 1))
+fi
+
 echo "$pass ok, $fail failed"
 [ "$fail" -eq 0 ]
