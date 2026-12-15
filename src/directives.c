@@ -444,7 +444,7 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
       if (!evaluate_expression(expression, pass, code_base, 1, pass == 1, &value))
         return dc_error(line_num, "invalid or undefined expression '%s'", expression);
 
-      if (!in_range(value, unit))
+      if (pass == 2 && !in_range(value, unit))
         return dc_error(line_num, "value '%s' is out of range for this size",
                         expression);
 
