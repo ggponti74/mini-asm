@@ -231,25 +231,7 @@ static int emit_string(const char **pp, OutputBuffer *buf, const char *name,
 }
 
 static int parse_single_value(const char *p, long long *value) {
-  char token[64];
-  size_t n = 0;
-  while (*p && isspace((unsigned char)*p)) p++;
-  while (*p && *p != ',' && !isspace((unsigned char)*p)) {
-    if (n + 1 >= sizeof token) return 0;
-    token[n++] = *p++;
-  }
-  token[n] = '\0';
-  while (*p && isspace((unsigned char)*p)) p++;
-  if (!n || *p) return 0;
-  if (parse_number(token, value)) return 1;
-  if (is_identifier(token)) {
-    int32_t equ;
-    if (symtab_find_equ(token, &equ)) {
-      *value = equ;
-      return 1;
-    }
-  }
-  return 0;
+  return evaluate_expression(p, 1, 0, 0, 0, value);
 }
 
 static int z80_layout_error(size_t line_num, const char *name,
@@ -322,29 +304,11 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
     if (!*p)
       return equ_error(line_num, "requires a numeric value");
 
-    char value_token[64];
-    size_t value_len = 0;
-    while (*p && !isspace((unsigned char)*p) && *p != ',') {
-      if (value_len < sizeof value_token - 1)
-        value_token[value_len++] = *p;
-      p++;
-    }
-    value_token[value_len] = '\0';
-    while (*p && isspace((unsigned char)*p))
-      p++;
-    if (*p)
-      return equ_error(line_num, "takes exactly one numeric value");
-
-    const char *number_token = value_token[0] == '#' ? value_token + 1 : value_token;
+    const char *expression = p;
+    if (*expression == '#') expression++;
     long long value;
-    if (!parse_number(number_token, &value)) {
-      if (!is_identifier(number_token))
-        return dc_error(line_num, "invalid EQU value '%s'", value_token);
-      int32_t prior_value;
-      if (!symtab_find_equ(number_token, &prior_value))
-        return dc_error(line_num, "undefined EQU value '%s'", number_token);
-      value = prior_value;
-    }
+    if (!evaluate_expression(expression, pass, code_base, 0, 0, &value))
+      return equ_error(line_num, "has an invalid expression or references an undefined constant");
     if (value < INT32_MIN || value > INT32_MAX)
       return equ_error(line_num, "value is outside the signed 32-bit range");
     if (pass == 1) {
@@ -394,41 +358,22 @@ int directive_assemble(const char *code, const char *label, size_t line_num,
       if (!emit_string(&p, buf, name, line_num))
         return 1;
     } else {
-      // One value: everything up to a comma, whitespace or end of line.
-      char tok[64];
-      size_t len = 0;
-      while (*p && *p != ',' && !isspace((unsigned char)*p)) {
-        if (len < sizeof tok - 1)
-          tok[len++] = *p;
-        p++;
-      }
-      tok[len] = '\0';
-      if (len == 0)
+      // One expression: consume through the next comma, allowing spaces.
+      const char *start = p;
+      while (*p && *p != ',') p++;
+      size_t len = (size_t)(p - start);
+      while (len && isspace((unsigned char)start[len - 1])) len--;
+      while (len && isspace((unsigned char)*start)) { start++; len--; }
+      if (!len)
         return dc_error(line_num, "%s: expected a value", name);
-
+      char expression[256];
+      if (len >= sizeof expression)
+        return dc_error(line_num, "%s: expression is too long", name);
+      memcpy(expression, start, len);
+      expression[len] = '\0';
       long long value = 0;
-      if (tok[0] == '#') {
-        return dc_error(line_num, "%s values don't take '#'", name);
-      } else if (parse_number(tok, &value)) {
-        /* literal */
-      } else if (is_identifier(tok)) {
-        if (pass == 2) {
-          int32_t equ_value;
-          if (symtab_find_equ(tok, &equ_value)) {
-            value = equ_value;
-          } else {
-            size_t off;
-            if (!symtab_find(tok, &off))
-              return dc_error(line_num, "undefined label '%s'", tok);
-            value = (long long)code_base + (long long)off;
-            const char *arch = opcodes_active_arch_name();
-            if (arch && strcmp(arch, "6501") == 0)
-              value &= 0xFFFF;
-          }
-        }
-      } else {
-        return dc_error(line_num, "invalid value '%s'", tok);
-      }
+      if (!evaluate_expression(expression, pass, code_base, 1, pass == 1, &value))
+        return dc_error(line_num, "invalid or undefined expression '%s'", expression);
 
       if (!in_range(value, unit))
         return dc_error(line_num, "value '%s' is out of range for this size",
