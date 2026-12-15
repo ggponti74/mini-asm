@@ -83,5 +83,13 @@ expect_failure "Z80 DS rejects malformed argument lists" 'DS 1,2,3'
 expect_failure "Z80 DS rejects reservations past the address space" 'ORG $FFFF
 DS 2'
 
+check_bytes "Z80 ORG and DS accept previously defined labels" \
+    'ORG $0100
+start: NOP
+ORG start + 3
+DS start - $FE, $AA
+target: NOP' \
+    "000000aaaa00"
+
 echo "$pass ok, $fail failed"
 [ "$fail" -eq 0 ]
