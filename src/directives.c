@@ -307,8 +307,8 @@ static int emit_string(const char **pp, OutputBuffer *buf, const char *name,
   return 1;
 }
 
-static int parse_single_value(const char *p, long long *value) {
-  return evaluate_expression(p, 1, 0, 0, 0, value);
+static int parse_single_value(const char *p, uint32_t code_base, long long *value) {
+  return evaluate_expression(p, 1, code_base, 1, 0, value);
 }
 
 static int z80_layout_error(size_t line_num, const char *name,
@@ -323,7 +323,7 @@ static int assemble_z80_layout(const char *name, const char *p,
                                uint32_t code_base) {
   long long count = 0, fill = 0;
   if (ci_equal(name, "ORG")) {
-    if (!parse_single_value(p, &count) || count < 0 || count > 65535)
+    if (!parse_single_value(p, code_base + (uint32_t)buf->size, &count) || count < 0 || count > 65535)
       return z80_layout_error(line_num, name, "requires one address in 0..65535");
     uint64_t current = (uint64_t)code_base + buf->size;
     if ((uint64_t)count < current)
@@ -343,10 +343,10 @@ static int assemble_z80_layout(const char *name, const char *p,
     count_token[n] = '\0';
     while (n && isspace((unsigned char)count_token[n - 1]))
       count_token[--n] = '\0';
-    if (!parse_single_value(count_token, &count) ||
-        !parse_single_value(comma + 1, &fill))
+    if (!parse_single_value(count_token, code_base + (uint32_t)buf->size, &count) ||
+        !parse_single_value(comma + 1, code_base + (uint32_t)buf->size, &fill))
       return z80_layout_error(line_num, name, "requires size[,fill-byte]");
-  } else if (!parse_single_value(p, &count)) {
+  } else if (!parse_single_value(p, code_base + (uint32_t)buf->size, &count)) {
     return z80_layout_error(line_num, name, "requires a size");
   }
   if (count < 0 || count > 65536 || fill < 0 || fill > 255)
