@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -83,7 +84,8 @@ int directive_is(const char *token) {
 
 void directive_print_list(FILE *out) {
   fprintf(out, "Directives:\n");
-  fprintf(out, "  EQU              define an absolute constant: NAME EQU value\n");
+  fprintf(out, "  EQU              define an absolute constant: NAME EQU expression\n");
+  fprintf(out, "                   expressions: unary + - ~; * / %; + -; << >>; & ^ |; parentheses\n");
   fprintf(out, "  INCLUDE          assemble another source file at this location\n");
   fprintf(out, "  dc.b dc.w dc.l   define constant data (1, 2 or 4 bytes per value)\n");
   fprintf(out, "                   dc.b also takes strings: dc.b \"Hello\",13,10,0  ('...' works too;\n"
