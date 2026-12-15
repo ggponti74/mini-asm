@@ -44,7 +44,8 @@ check_bytes "6501 EQU precedence, parentheses and bitwise operators" 6501 \
     'A EQU 2 + 3 * 4
 B EQU (A << 1) | 3
 C EQU ~0 & $FF
-DB A, B, C, (1 + 2) * 3
+D EQU 17 % 5
+DB A, B, C, D, (1 + 2) * 3
 DW A + B
 DW target + 2
 target: NOP
