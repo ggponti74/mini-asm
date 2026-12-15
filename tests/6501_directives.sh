@@ -105,7 +105,7 @@ start: NOP
 ORG start + 3
 DS start + 2, $AA
 target: NOP' \
-    "000000aaaa00"
+    "ea0000aaaaea"
 
 echo "$pass ok, $fail failed"
 [ "$fail" -eq 0 ]
