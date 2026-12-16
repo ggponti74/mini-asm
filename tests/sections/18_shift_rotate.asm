@@ -1,4 +1,5 @@
 ; ---- 39: 68K shift and rotate matrix ----------------------------
+        moveq   #39, d3
         ; Register forms: byte/word writes preserve upper bits, long forms
         ; operate on all 32 bits, and both immediate and register counts work.
         move.l  #$12345681, d0
@@ -117,7 +118,7 @@
         moveq   #32, d1
         move.l  #$80000001, d0
         lsr.l   d1, d0
-        cmp.l   #$80000001, d0
+        cmp.l   #$00000000, d0
         bne     fail
 
         ; Memory forms are word-sized and shift exactly one bit.
@@ -134,12 +135,13 @@
         addq.l  #2, a1
         cmpa.l  a1, a0
         bne     fail
+        lea     buf, a1
         move.w  (a1), d0
         cmp.w   #$4000, d0
         bne     fail
         lea     buf, a0
-        addq.l  #2, a0
-        move.w  #$8001, -(a0)
+        move.w  #$8001, 2(a0)
+        addq.l  #4, a0
         asr.w   -(a0)
         move.w  (a0), d0
         cmp.w   #$C000, d0
