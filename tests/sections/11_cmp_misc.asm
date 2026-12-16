@@ -10,3 +10,56 @@
         bne     fail
         cmpi.w  #7, d3              ; d3 = 11 here, so NOT equal
         beq     fail
+
+        ; ---- 12: EXG / PEA / LINK / UNLK -------------------------
+        move.l  #$11223344, d0
+        move.l  #$55667788, d1
+        exg     d0, d1
+        cmp.l   #$55667788, d0
+        bne     fail
+        cmp.l   #$11223344, d1
+        bne     fail
+
+        lea     buf, a2
+        lea     buf2, a3
+        exg     a2, a3
+        lea     buf2, a0
+        cmpa.l  a0, a2
+        bne     fail
+        lea     buf, a0
+        cmpa.l  a0, a3
+        bne     fail
+
+        lea     buf, a0
+        lea     buf2, a7
+        pea     (a0)
+        lea     buf2, a1
+        subq.l  #4, a1
+        cmpa.l  a1, a7
+        bne     fail
+        move.l  (a7), d1
+        move.l  #buf, d2
+        cmp.l   d2, d1
+        bne     fail
+
+        lea     buf2, a7
+        move.l  #$12345678, a6
+        link    a6, #-4
+        lea     buf2, a0
+        subq.l  #4, a0
+        cmpa.l  a0, a6
+        bne     fail
+        move.l  (a6), d1
+        move.l  #$12345678, d2
+        cmp.l   d2, d1
+        bne     fail
+        lea     buf2, a0
+        subq.l  #8, a0
+        cmpa.l  a0, a7
+        bne     fail
+        unlk    a6
+        lea     buf2, a0
+        cmpa.l  a0, a7
+        bne     fail
+        cmpa.l  d2, a6
+        bne     fail
