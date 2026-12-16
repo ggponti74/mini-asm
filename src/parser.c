@@ -573,17 +573,18 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
     if (*p == '\0')
       break;
 
-    // copy token until comma at top level, whitespace, or end. Commas inside
-    // parentheses are part of the operand (e.g. 6501 indirect-indexed mode).
+    // Copy through whitespace for Z80/6501 expressions, otherwise stop at
+    // whitespace; all targets stop at top-level commas. Commas inside
+    // parentheses remain part of the operand (e.g. 6501 indexed-indirect mode).
     size_t len = 0;
     while (*p && (paren_depth > 0 || *p != ',') &&
-           (is_z80_arch() || !isspace((unsigned char)*p)) &&
+           (is_z80_arch() || is_6501_arch() || !isspace((unsigned char)*p)) &&
            len < sizeof(token) - 1) {
       if (*p == '(')
         paren_depth++;
       else if (*p == ')')
         paren_depth--;
-      if (!is_z80_arch() || !isspace((unsigned char)*p))
+      if (!(is_z80_arch() || is_6501_arch()) || !isspace((unsigned char)*p))
         token[len++] = *p;
       p++;
     }
