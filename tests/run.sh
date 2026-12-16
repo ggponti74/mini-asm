@@ -949,7 +949,7 @@ for bad in \
     'LDA #-129' 'LDA -1' 'LDA $10000' 'LDA $10000,X' \
     'LDA (-1,X)' 'LDA (256,X)' 'LDA (-1),Y' 'LDA (256),Y' \
     'STA (256),Y' 'JMP (-1)' 'JMP ($10000)' \
-    'STX $0100,Y' 'STY $0100,X' 'BRA -1' 'BNE $10000' \
+    'STX $0100,Y' 'STY $0100,X' 'BRA target' 'BNE $10000' \
     'ADC ($10)' 'LDA ($10),X' 'STA ($10,X),Y' 'BIT #$10' \
     'BIT $10,X' 'INC A' 'ASL #$01' 'JSR ($1234)' 'NOP $10' 'RTI #$00' \
     'LDX $10,X' 'LDY $10,Y' 'STX $10,X' 'STY $10,Y' \
@@ -2584,7 +2584,6 @@ check_6501_bytes "6501 forward JMP/JSR labels remain absolute" "$TMP/6501-jump-f
 # Verify every documented branch opcode with a forward target. Each
 # displacement accounts for the remaining branch instructions.
 cat > "$TMP/6501-branch-forward-matrix.asm" <<'EOF'
-BRA target
 BCC target
 BCS target
 BEQ target
@@ -2611,7 +2610,7 @@ BVC target
 BVS target
 EOF
 check_6501_bytes "6501 all branch opcodes with backward label" "$TMP/6501-branch-backward-matrix.asm" \
-    "90fcb0faf0f830f6d0f410f250f070ee"
+    "90feb0fcf0fa30f8d0f610f450f270f0"
 
 # The signed displacement limits are inclusive: +127 and -128.
 {
