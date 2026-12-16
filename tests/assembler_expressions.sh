@@ -138,6 +138,24 @@ check_bytes "6501 indirect pointer instruction expressions" 6501 \
 target: NOP' \
     "a103ea"
 
+check_bytes "6501 relative branches accept arithmetic label expressions" 6501 \
+    'BRA target + 1
+NOP
+target: NOP' \
+    "8002eaea"
+
+check_bytes "6501 relative branches accept EQU and whitespace expressions" 6501 \
+    'target: NOP
+BASE EQU target + 1
+BNE (BASE + 1)' \
+    "ead0ff"
+
+check_bytes "6501 relative branch expressions wrap at the 16-bit boundary" 6501 \
+    'BRA target + 1
+target: NOP' \
+    "8001ea"
+
+
 check_bytes "Z80 indexed displacement and forward address expressions" z80 \
     'OFFSET EQU 3
 LD A,(IX+OFFSET+1)
