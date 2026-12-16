@@ -109,6 +109,30 @@ LD BC,(BASE<<2)|3' \
     "3e06011700"
 
 
+check_bytes "6501 instruction expressions accept embedded whitespace" 6501 \\
+    'BASE EQU 5
+LDA # (BASE + 1)
+ADC # (BASE << 2) | 3
+LDX # ($20 - 1)
+LDA BASE + 1, X' \\
+    "a9066917a21fb506"
+
+check_bytes "6501 absolute and indirect expressions accept embedded whitespace" 6501 \\
+    'LDA target + 1
+JMP (target + 0)
+target: NOP' \\
+    "ad07006c0600ea"
+
+check_bytes "6501 indexed-indirect expressions accept embedded whitespace" 6501 \\
+    'LDA (target + 1, X)
+target: NOP' \\
+    "a103ea"
+
+check_bytes "6501 indirect-indexed expressions accept embedded whitespace" 6501 \\
+    'PTR: DB $34, $12
+LDA (PTR + 0), Y' \\
+    "3412b100"
+
 check_bytes "6501 indirect pointer instruction expressions" 6501 \
     'LDA (target+1,X)
 target: NOP' \
