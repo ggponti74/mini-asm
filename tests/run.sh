@@ -875,12 +875,12 @@ check_6501_bytes "6501 forward label stays absolute" "$DIR/6501/forward_label_ab
 check_6501_bytes "6501 official addressing modes" "$DIR/6501/addressing.asm" \
     "6912651275126d34127d3412793412611271122912251235122d34123d341239341221123112c912c512d512cd3412dd3412d93412c112d1124912451255124d34125d3412593412411251120912051215120d34121d341219341201121112e912e512f512ed3412fd3412f93412e112f112ad1b01a912a512b512ad3412bd3412b93412a112b112a120b120851295128d34129d341299341281129112a212a612b612ae3412be3412861296128e3412a012a412b412ac3412bc3412841294128c341224122c3412e012e412ec3412c012c412cc3412061216120e34121e3412461256124e34125e3412261236122e34123e3412661276126e34127e3412e612f612ee3412fe3412c612d612ce3412de34124c34126c3412201b01ea"
 check_6501_bytes "6501 relative branches" "$DIR/6501/branches.asm" \
-    "101030fc900cb0f8f008d0f4500470f0800060"
+    "101030fc900cb0f8f008d0f4500470f060"
 check_6501_bytes "6501 immediate and address operand limits" "$DIR/6501/operand_boundaries.asm" \
     "a980a9ff850085ff8d0001a100b1ff4c00006cffffa280a0ff20ffff"
 
 # Absolute 16-bit branch targets use the same relative displacement encoding.
-for branch in "BRA:80" "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
+for branch in "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
               "BNE:d0" "BPL:10" "BVC:50" "BVS:70"; do
     mnemonic=${branch%%:*}
     opcode=${branch#*:}
@@ -899,7 +899,7 @@ check_6501_branch_edge() {   # check_6501_branch_edge <name> <forward|backward> 
     name=$1 direction=$2 padding=$3 expected=$4 validity=$5
     source="$TMP/6501-branch-edge.asm"
     if [ "$direction" = "forward" ]; then
-        printf 'BRA target\nDC.B "' > "$source"
+        printf 'BNE target\nDC.B "' > "$source"
     else
         printf 'target:\nDC.B "' > "$source"
     fi
@@ -907,7 +907,7 @@ check_6501_branch_edge() {   # check_6501_branch_edge <name> <forward|backward> 
     if [ "$direction" = "forward" ]; then
         printf '"\ntarget:\n' >> "$source"
     else
-        printf '"\nBRA target\n' >> "$source"
+        printf '"\nBNE target\n' >> "$source"
     fi
     if "$ASM" -t 6501 -o "$TMP/6501-branch-edge.bin" "$source" >"$TMP/asm.log" 2>&1; then
         if [ "$validity" = "valid" ]; then
@@ -944,6 +944,7 @@ expect_6501_failure() {   # expect_6501_failure <source>
         :; pass=$((pass + 1))
     fi
 }
+expect_6501_failure 'BRA target'
 for bad in \
     'LDA #-129' 'LDA -1' 'LDA $10000' 'LDA $10000,X' \
     'LDA (-1,X)' 'LDA (256,X)' 'LDA (-1),Y' 'LDA (256),Y' \
@@ -2595,12 +2596,11 @@ BVS target
 target: RTS
 EOF
 check_6501_bytes "6501 all branch opcodes with forward label" "$TMP/6501-branch-forward-matrix.asm" \
-    "8010900eb00cf00a3008d00610045002700060"
+    "900eb00cf00a3008d00610045002700060"
 
 # Repeat the complete branch family with a backward target.
 cat > "$TMP/6501-branch-backward-matrix.asm" <<'EOF'
 target:
-BRA target
 BCC target
 BCS target
 BEQ target
@@ -2611,17 +2611,17 @@ BVC target
 BVS target
 EOF
 check_6501_bytes "6501 all branch opcodes with backward label" "$TMP/6501-branch-backward-matrix.asm" \
-    "80fe90fcb0faf0f830f6d0f410f250f070ee"
+    "90fcb0faf0f830f6d0f410f250f070ee"
 
 # The signed displacement limits are inclusive: +127 and -128.
 {
-    echo 'BRA target'
+    echo 'BNE target'
     i=0
     while [ "$i" -lt 127 ]; do echo 'dc.b 0'; i=$((i + 1)); done
     echo 'target: NOP'
 } > "$TMP/6501-branch-forward-limit.asm"
 if "$ASM" -t 6501 -o "$TMP/6501-branch-forward-limit.bin" "$TMP/6501-branch-forward-limit.asm" >/dev/null 2>&1 &&
-   [ "$(od -An -v -tx1 -N2 "$TMP/6501-branch-forward-limit.bin" | tr -d '[:space:]')" = "807f" ] &&
+   [ "$(od -An -v -tx1 -N2 "$TMP/6501-branch-forward-limit.bin" | tr -d '[:space:]')" = "d07f" ] &&
    [ "$(wc -c < "$TMP/6501-branch-forward-limit.bin" | tr -d ' ')" = "130" ]; then
     :; pass=$((pass + 1))
 else
@@ -2633,10 +2633,10 @@ fi
     echo 'target:'
     i=0
     while [ "$i" -lt 126 ]; do echo 'dc.b 0'; i=$((i + 1)); done
-    echo 'BRA target'
+    echo 'BNE target'
 } > "$TMP/6501-branch-backward-limit.asm"
 if "$ASM" -t 6501 -o "$TMP/6501-branch-backward-limit.bin" "$TMP/6501-branch-backward-limit.asm" >/dev/null 2>&1 &&
-   [ "$(od -An -v -tx1 -j126 -N2 "$TMP/6501-branch-backward-limit.bin" | tr -d '[:space:]')" = "8080" ] &&
+   [ "$(od -An -v -tx1 -j126 -N2 "$TMP/6501-branch-backward-limit.bin" | tr -d '[:space:]')" = "d080" ] &&
    [ "$(wc -c < "$TMP/6501-branch-backward-limit.bin" | tr -d ' ')" = "128" ]; then
     :; pass=$((pass + 1))
 else
@@ -2648,7 +2648,7 @@ fi
 for direction in forward backward; do
     if [ "$direction" = forward ]; then
         {
-            echo 'BRA target'
+            echo 'BNE target'
             i=0
             while [ "$i" -lt 128 ]; do echo 'dc.b 0'; i=$((i + 1)); done
             echo 'target: NOP'
@@ -2658,7 +2658,7 @@ for direction in forward backward; do
             echo 'target:'
             i=0
             while [ "$i" -lt 127 ]; do echo 'dc.b 0'; i=$((i + 1)); done
-            echo 'BRA target'
+            echo 'BNE target'
         } > "$TMP/6501-branch-out-of-range.asm"
     fi
     if "$ASM" -t 6501 -o "$TMP/6501-branch-out-of-range.bin" "$TMP/6501-branch-out-of-range.asm" >/dev/null 2>&1; then
@@ -2671,9 +2671,9 @@ done
 
 # Absolute branch targets wrap the 16-bit program counter before measuring
 # the signed displacement.
-printf 'BRA $0000\n' > "$TMP/6501-branch-wrap.asm"
+printf 'BNE $0000\n' > "$TMP/6501-branch-wrap.asm"
 if "$ASM" -t 6501 --base 65534 -o "$TMP/6501-branch-wrap.bin" "$TMP/6501-branch-wrap.asm" >/dev/null 2>&1 &&
-   [ "$(od -An -v -tx1 "$TMP/6501-branch-wrap.bin" | tr -d '[:space:]')" = "8000" ]; then
+   [ "$(od -An -v -tx1 "$TMP/6501-branch-wrap.bin" | tr -d '[:space:]')" = "d000" ]; then
     :; pass=$((pass + 1))
 else
     echo "FAIL   6501 branch wraps at 16-bit address boundary"
@@ -2682,7 +2682,7 @@ fi
 
 # Branches accept labels and absolute targets, but not immediate or indirect
 # operands, and every target must fit in the 16-bit address space.
-for bad in 'BRA #$10' 'BCC ($1234)' 'BCS -1' 'BEQ $10000' \
+for bad in 'BRA target' 'BCC ($1234)' 'BCS -1' 'BEQ $10000' \
            'BMI ($10,X)' 'BNE ($10),Y' 'BPL #0' 'BVC -1' 'BVS $10000'; do
     expect_6501_failure "$bad"
 done
@@ -3000,8 +3000,7 @@ done
 # Absolute branch operands are target addresses. Verify every branch opcode
 # in both directions with the PC based at a nonzero address.
 cat > "$TMP/6501-branch-absolute-forward.asm" <<'EOF'
-BRA $1012
-BCC $1012
+ BCC $1012
 BCS $1012
 BEQ $1012
 BMI $1012
@@ -3011,7 +3010,7 @@ BVC $1012
 BVS $1012
 EOF
 if "$ASM" -t 6501 --base 4096 -o "$TMP/6501-branch-absolute-forward.bin" "$TMP/6501-branch-absolute-forward.asm" >/dev/null 2>&1 &&
-   [ "$(od -An -v -tx1 "$TMP/6501-branch-absolute-forward.bin" | tr -d '[:space:]')" = "8010900eb00cf00a3008d006100450027000" ]; then
+   [ "$(od -An -v -tx1 "$TMP/6501-branch-absolute-forward.bin" | tr -d '[:space:]')" = "9010b00ef00c300ad008100650047002" ]; then
     :; pass=$((pass + 1))
 else
     echo "FAIL   6501 all branch opcodes with absolute forward target"
@@ -3019,8 +3018,7 @@ else
 fi
 
 cat > "$TMP/6501-branch-absolute-backward.asm" <<'EOF'
-BRA $1000
-BCC $1000
+ BCC $1000
 BCS $1000
 BEQ $1000
 BMI $1000
@@ -3030,7 +3028,7 @@ BVC $1000
 BVS $1000
 EOF
 if "$ASM" -t 6501 --base 4114 -o "$TMP/6501-branch-absolute-backward.bin" "$TMP/6501-branch-absolute-backward.asm" >/dev/null 2>&1 &&
-   [ "$(od -An -v -tx1 "$TMP/6501-branch-absolute-backward.bin" | tr -d '[:space:]')" = "80ec90eab0e8f0e630e4d0e210e050de70dc" ]; then
+   [ "$(od -An -v -tx1 "$TMP/6501-branch-absolute-backward.bin" | tr -d '[:space:]')" = "90ecb0eaf0e830e6d0e410e250e070de" ]; then
     :; pass=$((pass + 1))
 else
     echo "FAIL   6501 all branch opcodes with absolute backward target"
@@ -3040,16 +3038,15 @@ fi
 # EQU branch targets are absolute addresses, not relative displacements.
 cat > "$TMP/6501-branch-equ-target.asm" <<'EOF'
 TARGET EQU $0006
-BRA TARGET
-BNE TARGET
+ BNE TARGET
 EOF
 check_6501_bytes "6501 EQU constants as absolute branch targets" "$TMP/6501-branch-equ-target.asm" \
-    "8004d002"
+    "d004"
 
 # Absolute targets outside the signed displacement range must be rejected,
 # including EQU-defined targets.
-for source in 'BRA $0082' 'TARGET EQU $0082
-BRA TARGET' 'BRA $FF7F'; do
+for source in 'BNE $0082' 'TARGET EQU $0082
+BNE TARGET' 'BNE $FF7F'; do
     printf '%s\n' "$source" > "$TMP/6501-absolute-branch-range.asm"
     if "$ASM" -t 6501 --base 0 -o "$TMP/6501-absolute-branch-range.bin" "$TMP/6501-absolute-branch-range.asm" >/dev/null 2>&1; then
         echo "FAIL   6501 rejects out-of-range absolute branch target: $source"
@@ -3062,7 +3059,7 @@ done
 
 # Every branch mnemonic shares the same signed 8-bit displacement limits.
 # Exercise +127 and -128 for each opcode, not only BRA.
-for mnemonic in BRA BCC BCS BEQ BMI BNE BPL BVC BVS; do
+for mnemonic in BCC BCS BEQ BMI BNE BPL BVC BVS; do
     {
         echo "$mnemonic target"
         i=0
@@ -3070,7 +3067,7 @@ for mnemonic in BRA BCC BCS BEQ BMI BNE BPL BVC BVS; do
         echo 'target: NOP'
     } > "$TMP/6501-branch-limit.asm"
     if "$ASM" -t 6501 -o "$TMP/6501-branch-limit.bin" "$TMP/6501-branch-limit.asm" >/dev/null 2>&1 &&
-       [ "$(od -An -v -tx1 -N2 "$TMP/6501-branch-limit.bin" | tr -d '[:space:]')" = "$(case "$mnemonic" in BRA) echo 807f;; BCC) echo 907f;; BCS) echo b07f;; BEQ) echo f07f;; BMI) echo 307f;; BNE) echo d07f;; BPL) echo 107f;; BVC) echo 507f;; BVS) echo 707f;; esac)" ]; then
+       [ "$(od -An -v -tx1 -N2 "$TMP/6501-branch-limit.bin" | tr -d '[:space:]')" = "$(case "$mnemonic" in BCC) echo 907f;; BCS) echo b07f;; BEQ) echo f07f;; BMI) echo 307f;; BNE) echo d07f;; BPL) echo 107f;; BVC) echo 507f;; BVS) echo 707f;; esac)" ]; then
         :; pass=$((pass + 1))
     else
         echo "FAIL   6501 $mnemonic accepts +127 displacement"
@@ -3084,7 +3081,7 @@ for mnemonic in BRA BCC BCS BEQ BMI BNE BPL BVC BVS; do
         echo "$mnemonic target"
     } > "$TMP/6501-branch-limit.asm"
     if "$ASM" -t 6501 -o "$TMP/6501-branch-limit.bin" "$TMP/6501-branch-limit.asm" >/dev/null 2>&1 &&
-       [ "$(od -An -v -tx1 -j126 -N2 "$TMP/6501-branch-limit.bin" | tr -d '[:space:]')" = "$(case "$mnemonic" in BRA) echo 8080;; BCC) echo 9080;; BCS) echo b080;; BEQ) echo f080;; BMI) echo 3080;; BNE) echo d080;; BPL) echo 1080;; BVC) echo 5080;; BVS) echo 7080;; esac)" ]; then
+       [ "$(od -An -v -tx1 -j126 -N2 "$TMP/6501-branch-limit.bin" | tr -d '[:space:]')" = "$(case "$mnemonic" in BCC) echo 9080;; BCS) echo b080;; BEQ) echo f080;; BMI) echo 3080;; BNE) echo d080;; BPL) echo 1080;; BVC) echo 5080;; BVS) echo 7080;; esac)" ]; then
         :; pass=$((pass + 1))
     else
         echo "FAIL   6501 $mnemonic accepts -128 displacement"
@@ -3121,7 +3118,7 @@ for bad in \
     'NOP $10' 'RTS #$01' 'CLC A' 'BRK $1234' \
     'LDA' 'STA' 'ADC' 'JMP' 'JSR' 'BRA' \
     'LDA $10,$20' 'ADC #$01,#$02' 'STA $10,$20' \
-    'ASL $10,$20' 'BRA target,$10' 'JMP $1234,$5678' \
+    'ASL $10,$20' 'BRA target' 'BRA target,$10' 'JMP $1234,$5678' \
     'STA #$10' 'BIT #$10' 'ASL A,X'; do
     expect_6501_failure "$bad"
 done
@@ -3294,7 +3291,7 @@ done
 for mnemonic in NOP BRK RTI RTS PHP PLP PHA PLA TAX TXA TAY TYA TSX TXS \
                 INX DEX INY DEY CLC SEC CLI SEI CLV CLD SED JMP JSR \
                 LDA LDX LDY STA STX STY ADC SBC AND ORA EOR CMP CPX CPY \
-                BIT INC DEC ASL LSR ROL ROR BRA BCC BCS BEQ BMI BNE BPL BVC BVS; do
+                BIT INC DEC ASL LSR ROL ROR BCC BCS BEQ BMI BNE BPL BVC BVS; do
     for suffix in b w l; do
         expect_6501_failure "$mnemonic.$suffix"
     done
@@ -3474,7 +3471,7 @@ done
 
 # Every relative branch opcode must calculate displacement across the 16-bit
 # program-counter boundary in both directions, not just BRA.
-for branch in "BRA:80" "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
+for branch in "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
               "BNE:d0" "BPL:10" "BVC:50" "BVS:70"; do
     mnemonic=${branch%%:*}
     opcode=${branch#*:}
@@ -3503,7 +3500,7 @@ done
 
 # The signed displacement endpoints must remain valid across 16-bit PC wrap.
 # Also reject +128 and -129 there for every implemented branch opcode.
-for branch in "BRA:80" "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
+for branch in "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
               "BNE:d0" "BPL:10" "BVC:50" "BVS:70"; do
     mnemonic=${branch%%:*}
     opcode=${branch#*:}
@@ -3550,7 +3547,7 @@ done
 # Symbolic branch labels must wrap with the 6501's 16-bit address bus.
 # The first label is exactly at $10000 (therefore $0000); the second is at
 # $FFFF, with the branch instruction itself beginning at the wrapped $0000.
-for branch in "BRA:80" "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
+for branch in "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
               "BNE:d0" "BPL:10" "BVC:50" "BVS:70"; do
     mnemonic=${branch%%:*}
     opcode=${branch#*:}
