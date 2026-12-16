@@ -18,6 +18,7 @@ static const OpcodeEntry x86_opcode_table[] = {
     {"NOP", 0x90, 1, 1, 0, {OPERAND_NONE, OPERAND_NONE}, 0}, // x86 "NOP"
     // MOVE also takes memory operands through an address register: (An), (An)+, -(An)
     {"MOVE", 0x89, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_REG_OR_MEM}, SIZES_BWL}, // x86 "MOV"
+    {"MOVEA", 0x89, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_REGISTER}, SIZES_W | SIZES_L},
     {"LEA", 0x8D, 1, 1, 2, {OPERAND_CONTROL, OPERAND_REGISTER}, SIZES_L},     // LEA label|(An)|d(An),An
     // ADD: opcode byte here is only a placeholder; codegen.c picks 81 /0 (imm32)
     // or 01 /r (reg) depending on the source operand kind.
@@ -158,6 +159,7 @@ static const OpcodeEntry arm_opcode_table[] = {
     // Opcode words below are placeholders: codegen.c emits the real ARM
     // instruction sequences (the 68K registers live in the register block).
     {"MOVE", 0xE0D1F002, 4, 1, 2, {OPERAND_EA_SRC, OPERAND_REG_OR_MEM}, SIZES_BWL},
+    {"MOVEA", 0xE0D1F002, 4, 1, 2, {OPERAND_EA_SRC, OPERAND_REGISTER}, SIZES_W | SIZES_L},
     {"LEA", 0x8D, 1, 1, 2, {OPERAND_CONTROL, OPERAND_REGISTER}, 0},
     {"ADD", 0x00, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_EA_ALT}, SIZES_BWL},
     {"SUB", 0x00, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_EA_ALT}, SIZES_BWL},
