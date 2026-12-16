@@ -37,6 +37,7 @@ test: $(OUT)
 	sh tests/6501_long_symbol_operands.sh ./$(OUT)
 	sh tests/6501_directives.sh ./$(OUT)
 	sh tests/assembler_expressions.sh ./$(OUT)
+	sh tests/cmpm_forms.sh ./$(OUT)
 	sh tests/movea_alias.sh ./$(OUT)
 
 .PHONY: all clean test
