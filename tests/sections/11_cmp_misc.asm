@@ -86,3 +86,210 @@
         addq.l  #4, a2
         cmp.l   a2, d1
         bne     fail
+
+        ; ---- 13: complete Scc condition matrix --------------------
+        ; Z=1, C=N=V=0: verify every documented Scc condition and
+        ; that the instruction preserves the upper 24 bits of D0.
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        st      d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sf      d0
+        cmp.l   #$12345600, d0
+        bne     fail
+
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        shi     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sls     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        scc     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        shs     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        scs     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        slo     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sne     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        seq     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        svc     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        svs     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        spl     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        smi     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sge     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        slt     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sgt     d0
+        cmp.l   #$12345600, d0
+        bne     fail
+        move.l  #$12345678, d0
+        cmp.l   #$12345678, d0
+        sle     d0
+        cmp.l   #$123456FF, d0
+        bne     fail
+
+        ; ---- 14: DBcc condition matrix and branch/decrement paths --
+        ; With Z=1, each true condition leaves D0 unchanged; each false
+        ; condition decrements its low word from 0 to $FFFF.
+        moveq   #0, d1
+        cmp.l   #0, d1
+        moveq   #0, d0
+        dbt     d0, dbcc_t_done
+dbcc_t_done:
+        cmp.l   #0, d0
+        bne     fail
+
+        moveq   #0, d0
+        dbf     d0, dbcc_f_done
+dbcc_f_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+
+        moveq   #0, d0
+        dbhi    d0, dbcc_hi_done
+dbcc_hi_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbls    d0, dbcc_ls_done
+dbcc_ls_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbcc    d0, dbcc_cc_done
+dbcc_cc_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbhs    d0, dbcc_hs_done
+dbcc_hs_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbcs    d0, dbcc_cs_done
+dbcc_cs_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dblo    d0, dbcc_lo_done
+dbcc_lo_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbne    d0, dbcc_ne_done
+dbcc_ne_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbeq    d0, dbcc_eq_done
+dbcc_eq_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbvc    d0, dbcc_vc_done
+dbcc_vc_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbvs    d0, dbcc_vs_done
+dbcc_vs_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbpl    d0, dbcc_pl_done
+dbcc_pl_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dbmi    d0, dbcc_mi_done
+dbcc_mi_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbge    d0, dbcc_ge_done
+dbcc_ge_done:
+        cmp.l   #0, d0
+        bne     fail
+        moveq   #0, d0
+        dblt    d0, dbcc_lt_done
+dbcc_lt_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dbgt    d0, dbcc_gt_done
+dbcc_gt_done:
+        cmp.l   #$0000FFFF, d0
+        bne     fail
+        moveq   #0, d0
+        dble    d0, dbcc_le_done
+dbcc_le_done:
+        cmp.l   #0, d0
+        bne     fail
+
+        ; Z=0 makes DBNE false: decrement and branch while the count
+        ; remains non-negative.
+        moveq   #0, d1
+        cmp.l   #1, d1
+        moveq   #2, d0
+        dbne    d0, dbcc_taken
+        bra     fail
+dbcc_taken:
+        cmp.l   #1, d0
+        bne     fail
