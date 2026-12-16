@@ -283,12 +283,12 @@ dbcc_le_done:
         cmp.l   #0, d0
         bne     fail
 
-        ; Z=0 makes DBNE false: decrement and branch while the count
+        ; Z=0 makes DBEQ false: decrement and branch while the count
         ; remains non-negative.
         moveq   #0, d1
         cmp.l   #1, d1
         moveq   #2, d0
-        dbne    d0, dbcc_taken
+        dbeq    d0, dbcc_taken
         bra     fail
 dbcc_taken:
         cmp.l   #1, d0
