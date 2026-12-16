@@ -45,7 +45,7 @@ static const OpcodeEntry x86_opcode_table[] = {
     //                      the usual 68K assemblers)
     // CMPA <src>, An      (.w or .l only; a .w source is sign-extended)
     // CMPI #imm, Dn
-    // CMPM needs memory operands and isn't supported yet.
+    // CMPM (Ay)+,(Ax)+ is implemented by both output backends.
     {"CMP", 0x39, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_EA_ALT}, SIZES_BWL},   // CMP #imm,<ea> is CMPI
     {"CMPA", 0x39, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_REGISTER}, SIZES_W | SIZES_L},
     {"ADDA", 0x01, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_REGISTER}, SIZES_W | SIZES_L},
