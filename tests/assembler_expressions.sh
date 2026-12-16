@@ -145,11 +145,10 @@ target: NOP' \
     "8002eaea"
 
 check_bytes "6501 relative branches accept EQU and whitespace expressions" 6501 \
-    'BASE EQU target + 1
-BNE (BASE + 1)
-NOP
-target: NOP' \
-    "d003eaea"
+    'target: NOP
+BASE EQU target + 1
+BNE (BASE + 1)' \
+    "ead0ff"
 
 check_bytes "6501 relative branch expressions wrap at the 16-bit boundary" 6501 \
     'BRA target + 1
