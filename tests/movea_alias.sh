@@ -46,5 +46,13 @@ else
     pass=$((pass + 1))
 fi
 
+printf 'MOVEA.W #1,D0\n' > "$TMP/invalid.asm"
+if "$ASM" -t x86 -o "$TMP/invalid.bin" "$TMP/invalid.asm" >/dev/null 2>&1; then
+    echo "FAIL   MOVEA requires an address-register destination"
+    fail=$((fail + 1))
+else
+    pass=$((pass + 1))
+fi
+
 echo "$pass ok, $fail failed"
 [ "$fail" -eq 0 ]
