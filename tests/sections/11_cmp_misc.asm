@@ -293,3 +293,56 @@ dbcc_le_done:
 dbcc_taken:
         cmp.l   #1, d0
         bne     fail
+
+        ; ---- 15: Scc memory effective-address forms ----------------
+        ; Scc writes one byte, leaves the rest of memory alone, and
+        ; preserves the condition codes.
+        lea     buf, a0
+        move.l  #$11223344, (a0)
+        moveq   #0, d1
+        cmp.l   #1, d1              ; Z=0
+        sne     (a0)
+        bne     fail                ; Scc must preserve Z=0
+        move.b  (a0), d2
+        cmp.b   #$FF, d2
+        bne     fail
+        move.l  (a0), d2
+        cmp.l   #$FF223344, d2
+        bne     fail
+
+        lea     buf, a0
+        move.l  #$11223344, (a0)
+        moveq   #0, d1
+        cmp.l   #0, d1              ; Z=1
+        sf      (a0)+
+        bne     fail                ; Scc must preserve Z=1
+        lea     buf+1, a1
+        cmpa.l  a1, a0              ; post-increment by one byte
+        bne     fail
+        move.l  buf, d2
+        cmp.l   #$00223344, d2
+        bne     fail
+
+        lea     buf, a0
+        move.l  #$11223344, (a0)
+        addq.l  #1, a0
+        moveq   #0, d1
+        cmp.l   #1, d1              ; Z=0
+        st      -(a0)
+        bne     fail
+        lea     buf, a1
+        cmpa.l  a1, a0              ; pre-decrement by one byte
+        bne     fail
+        move.l  (a0), d2
+        cmp.l   #$FF223344, d2
+        bne     fail
+
+        lea     buf, a0
+        move.l  #$11223344, (a0)
+        moveq   #0, d1
+        cmp.l   #0, d1              ; Z=1
+        st      2(a0)
+        bne     fail
+        move.l  (a0), d2
+        cmp.l   #$1122FF44, d2
+        bne     fail
