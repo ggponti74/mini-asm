@@ -49,7 +49,7 @@ done
 
 # Branch operands are absolute destinations, never immediate, indexed, or
 # parenthesized memory operands. Check every implemented branch mnemonic.
-expect_failure "BRA"
+expect_failure "BRA target"
 
 for mnemonic in BCC BCS BEQ BMI BNE BPL BVC BVS; do
     expect_failure "$mnemonic #$12"
