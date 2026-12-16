@@ -1016,8 +1016,6 @@ static bool emit_6501_branch(const char *mnemonic, const Operand *op,
             opcode = branches[i].opcode;
             break;
         }
-    if (strcmp(mnemonic, "BRA") == 0)
-        return fail("BRA is not part of the original 6501/6502 instruction set; use JMP");
     if (opcode == 0 || op->type != OPERAND_IMMEDIATE ||
         op->is_immediate_prefix || op->is_indirect)
         return fail("6501 branch requires a label or absolute target");
