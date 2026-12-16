@@ -394,7 +394,6 @@ static const OpcodeEntry m6501_opcode_table[] = {
     {"LSR", 0x46, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_OPT_REG}, 0},
     {"ROL", 0x26, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_OPT_REG}, 0},
     {"ROR", 0x66, 1, 1, 2, {OPERAND_EA_SRC, OPERAND_OPT_REG}, 0},
-    {"BRA", 0x80, 1, 1, 1, {OPERAND_REG_OR_IMM, OPERAND_NONE}, 0},
     {"BCC", 0x90, 1, 1, 1, {OPERAND_REG_OR_IMM, OPERAND_NONE}, 0},
     {"BCS", 0xB0, 1, 1, 1, {OPERAND_REG_OR_IMM, OPERAND_NONE}, 0},
     {"BEQ", 0xF0, 1, 1, 1, {OPERAND_REG_OR_IMM, OPERAND_NONE}, 0},
