@@ -63,3 +63,26 @@
         bne     fail
         cmpa.l  d2, a6
         bne     fail
+
+        ; Mixed data/address EXG form (the third 68000 EXG encoding).
+        move.l  #$13579BDF, d2
+        move.l  #$2468ACE0, a4
+        exg     d2, a4
+        cmp.l   #$2468ACE0, d2
+        bne     fail
+        cmpa.l  #$13579BDF, a4
+        bne     fail
+
+        ; PEA with a displacement effective address.
+        lea     buf, a0
+        lea     buf2, a7
+        pea     4(a0)
+        lea     buf2, a1
+        subq.l  #4, a1
+        cmpa.l  a1, a7
+        bne     fail
+        move.l  (a7), d1
+        lea     buf, a2
+        addq.l  #4, a2
+        cmp.l   a2, d1
+        bne     fail
