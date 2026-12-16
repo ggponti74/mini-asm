@@ -6157,6 +6157,16 @@ int emit_code(const OpcodeEntry *entry, Operand *operands, OpSize size,
     if (strcmp(entry->mnemonic, "TRAP") == 0)
         return emit_trap(operands, out) ? 0 : -1;
 
+    /* MOVEA is the explicit 68K address-register form of MOVE. */
+    if (strcmp(entry->mnemonic, "MOVEA") == 0)
+    {
+        if (operands[1].type != OPERAND_REGISTER || operands[1].value.reg < 8)
+            return fail("MOVEA destination must be an address register (A0-A7)") ? 0 : -1;
+        entry = lookup_opcode("MOVE");
+        if (!entry)
+            return -1;
+    }
+
     if (entry->operand_count == 2 && operand_is_memory(operands[0].type) &&
         operand_is_memory(operands[1].type) &&
         (strcmp(entry->mnemonic, "ADD") == 0 || strcmp(entry->mnemonic, "SUB") == 0 ||
