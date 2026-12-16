@@ -7,6 +7,5 @@ BEQ target
 BNE start
 BVC target
 BVS start
-BRA target
 target:
 RTS
