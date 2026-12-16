@@ -316,10 +316,12 @@ dbcc_taken:
         cmp.l   #0, d1              ; Z=1
         sf      (a0)+
         bne     fail                ; Scc must preserve Z=1
-        lea     buf+1, a1
+        lea     buf, a1
+        addq.l  #1, a1
         cmpa.l  a1, a0              ; post-increment by one byte
         bne     fail
-        move.l  buf, d2
+        lea     buf, a1
+        move.l  (a1), d2
         cmp.l   #$00223344, d2
         bne     fail
 
