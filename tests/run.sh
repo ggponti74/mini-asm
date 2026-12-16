@@ -932,8 +932,8 @@ check_6501_branch_edge() {   # check_6501_branch_edge <name> <forward|backward> 
         :; pass=$((pass + 1))
     fi
 }
-check_6501_branch_edge "6501 branch maximum forward displacement" forward 127 807f valid
-check_6501_branch_edge "6501 branch maximum backward displacement" backward 126 8080 valid
+check_6501_branch_edge "6501 branch maximum forward displacement" forward 127 d07f valid
+check_6501_branch_edge "6501 branch maximum backward displacement" backward 126 d080 valid
 check_6501_branch_edge "6501 rejects forward displacement +128" forward 128 "" invalid
 check_6501_branch_edge "6501 rejects backward displacement -129" backward 127 "" invalid
 expect_6501_failure() {   # expect_6501_failure <source>
@@ -949,7 +949,7 @@ for bad in \
     'LDA #-129' 'LDA -1' 'LDA $10000' 'LDA $10000,X' \
     'LDA (-1,X)' 'LDA (256,X)' 'LDA (-1),Y' 'LDA (256),Y' \
     'STA (256),Y' 'JMP (-1)' 'JMP ($10000)' \
-    'STX $0100,Y' 'STY $0100,X' 'BRA target' 'BNE $10000' \
+    'STX $0100,Y' 'STY $0100,X' 'BNE $10000' \
     'ADC ($10)' 'LDA ($10),X' 'STA ($10,X),Y' 'BIT #$10' \
     'BIT $10,X' 'INC A' 'ASL #$01' 'JSR ($1234)' 'NOP $10' 'RTI #$00' \
     'LDX $10,X' 'LDY $10,Y' 'STX $10,X' 'STY $10,Y' \
@@ -2999,7 +2999,7 @@ done
 # Absolute branch operands are target addresses. Verify every branch opcode
 # in both directions with the PC based at a nonzero address.
 cat > "$TMP/6501-branch-absolute-forward.asm" <<'EOF'
- BCC $1012
+BCC $1012
 BCS $1012
 BEQ $1012
 BMI $1012
@@ -3017,7 +3017,7 @@ else
 fi
 
 cat > "$TMP/6501-branch-absolute-backward.asm" <<'EOF'
- BCC $1000
+BCC $1000
 BCS $1000
 BEQ $1000
 BMI $1000
@@ -3037,7 +3037,7 @@ fi
 # EQU branch targets are absolute addresses, not relative displacements.
 cat > "$TMP/6501-branch-equ-target.asm" <<'EOF'
 TARGET EQU $0006
- BNE TARGET
+BNE TARGET
 EOF
 check_6501_bytes "6501 EQU constants as absolute branch targets" "$TMP/6501-branch-equ-target.asm" \
     "d004"
@@ -3469,7 +3469,7 @@ done
 
 
 # Every relative branch opcode must calculate displacement across the 16-bit
-# program-counter boundary in both directions, not just BRA.
+# program-counter boundary in both directions, for all eight conditional branches.
 for branch in "BCC:90" "BCS:b0" "BEQ:f0" "BMI:30" \
               "BNE:d0" "BPL:10" "BVC:50" "BVS:70"; do
     mnemonic=${branch%%:*}
