@@ -142,7 +142,7 @@ check_bytes "6501 relative branches accept arithmetic label expressions" 6501 \
     'BRA target + 1
 NOP
 target: NOP' \
-    "8003eaea"
+    "8002eaea"
 
 check_bytes "6501 relative branches accept EQU and whitespace expressions" 6501 \
     'BASE EQU target + 1
