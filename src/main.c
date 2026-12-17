@@ -482,17 +482,37 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
       if (ops[i].type != OPERAND_LABEL)
         continue;
       int32_t addr = 0;
+      const char *label_expr = ops[i].value.label;
       if (pass == 2)
       {
-        size_t off;
-        if (!symtab_find(ops[i].value.label, &off))
+        /* A bare symbol is the common absolute-address form. Also allow
+           arithmetic expressions rooted in labels (for example buf+1),
+           using the same evaluator as EQU and data directives. */
+        if (strpbrk(label_expr, "+-*/%&|^~<>()") != NULL)
         {
-          fprintf(stderr, "Error in %s at line %zu: undefined label '%s'\n", g_src_file,
-                  line_num, ops[i].value.label);
-          ok = 0;
-          break;
+          long long value;
+          if (!directive_evaluate_expression(label_expr, code_base, &value) ||
+              value < INT32_MIN || value > UINT32_MAX)
+          {
+            fprintf(stderr, "Error in %s at line %zu: invalid or undefined label expression '%s'\\n",
+                    g_src_file, line_num, label_expr);
+            ok = 0;
+            break;
+          }
+          addr = (int32_t)(uint32_t)value;
         }
-        addr = resolve_label_address(code_base, off);
+        else
+        {
+          size_t off;
+          if (!symtab_find(label_expr, &off))
+          {
+            fprintf(stderr, "Error in %s at line %zu: undefined label '%s'\\n", g_src_file,
+                    line_num, label_expr);
+            ok = 0;
+            break;
+          }
+          addr = resolve_label_address(code_base, off);
+        }
       }
       /* A 6501 label is always encoded as an absolute address. Keep its
          symbolic identity through code generation so pass 1 and pass 2
