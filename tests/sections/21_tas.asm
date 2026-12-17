@@ -37,7 +37,7 @@ tas_zero_c_ok:
         bne     fail
 
         ; Negative input stays negative; TAS does not clear an existing bit.
-        moveq   #$80, d2
+        move.l  #$00000080, d2
         tas.b   d2
         bpl     fail
         beq     fail
