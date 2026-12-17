@@ -3988,8 +3988,8 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
     const Operand *reg = mem == a ? b : a;
     bool load = mem == a;
 
-    if (mem->type != OPERAND_IND || reg->type != OPERAND_REGISTER ||
-        reg->value.reg < 0 || reg->value.reg >= 8)
+    if (mem->type != OPERAND_IND || mem->value.reg < 16 || mem->value.reg > 17 ||
+        reg->type != OPERAND_REGISTER || reg->value.reg < 0 || reg->value.reg >= 8)
         return fail("MOVEP requires Dn and d16(An) operands");
     if (size == SIZE_UNSPEC)
         size = DEFAULT_OPSIZE;
