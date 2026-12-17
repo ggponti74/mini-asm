@@ -17,6 +17,17 @@ tas_zero_c_ok:
         cmp.l   #$00000080, d0
         bne     fail
 
+        ; Clear pre-existing C and V while deriving N/Z from the old byte.
+        move.l  #$80000000, d0
+        add.l   #-1, d0               ; result $7FFFFFFF, C=1 and V=1
+        tas.b   d0                    ; original low byte $FF
+        bvs     fail
+        bcs     fail
+        bpl     fail
+        beq     fail
+        cmp.l   #$7FFFFFFF, d0
+        bne     fail
+
         ; Nonzero positive input: Z=0, N=0, and the result is $FF.
         moveq   #$7F, d1
         tas     d1
@@ -53,7 +64,6 @@ tas_zero_c_ok:
         move.b  3(a2), d0
         cmp.b   #$A2, d0
         bne     fail
-        lea     buf2+4, a3
         move.b  #$11, 2(a2)
         lea     buf2+3, a3
         tas.b   -(a3)
