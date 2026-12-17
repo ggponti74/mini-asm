@@ -4008,18 +4008,17 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
         if (!used[i])
         {
             if (acc < 0) acc = i;
-            else if (load) { byte_reg = i; break; }
-            else break;
+            else { byte_reg = i; break; }
         }
-    if (acc < 0 || (load && byte_reg < 0))
+    if (acc < 0 || byte_reg < 0)
         return fail("no free scratch registers for MOVEP on x86");
 
     int count = size == SIZE_W ? 2 : 4;
     buffer_write(out, 0x9C); // pushfd: MOVEP leaves all condition codes unchanged
     buffer_write(out, (uint8_t)(0x50 + acc));
+    buffer_write(out, (uint8_t)(0x50 + byte_reg));
     if (load)
     {
-        buffer_write(out, (uint8_t)(0x50 + byte_reg));
         // Assemble the bytes in big-endian order.
         buffer_write(out, 0x31);
         buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | acc)); // xor acc,acc
@@ -4065,16 +4064,22 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
         }
         for (int i = 0; i < count; i++)
         {
-            write_store(out, acc, base, SIZE_B);
+            buffer_write(out, 0x89);
+            buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | byte_reg)); // mov byte_reg,acc
+            buffer_write(out, 0xC1);
+            buffer_write(out, (uint8_t)(0xE8 | byte_reg));
+            buffer_write(out, 0x18); // shr byte_reg,24
+            write_store(out, byte_reg, base, SIZE_B);
             if (i + 1 < count)
             {
                 buffer_write(out, 0xC1);
-                buffer_write(out, (uint8_t)(0xE8 | acc));
-                buffer_write(out, 0x08); // shr acc,8
+                buffer_write(out, (uint8_t)(0xE0 | acc));
+                buffer_write(out, 0x08); // shl acc,8
                 write_ptr_adjust(out, base, 2);
             }
         }
     }
+    buffer_write(out, (uint8_t)(0x58 + byte_reg));
     buffer_write(out, (uint8_t)(0x58 + acc));
     buffer_write(out, 0x9D); // popfd
     return true;
