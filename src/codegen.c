@@ -5934,7 +5934,6 @@ static bool arm_emit_ext(const Operand *o, OpSize size, OutputBuffer *out)
     return true;
 }
 
-// BTST/BSET/BCLR/BCHG: Z := (bit was 0); the other flags stay as they were.
 // MOVEP accesses the bytes of a word/long at successive even offsets.
 static bool arm_emit_movep(const Operand *ops, OpSize size, OutputBuffer *out)
 {
@@ -5993,6 +5992,7 @@ static bool arm_emit_movep(const Operand *ops, OpSize size, OutputBuffer *out)
     return true;
 }
 
+// BTST/BSET/BCLR/BCHG: Z := (bit was 0); the other flags stay as they were.
 static bool arm_emit_bitop(const char *m, const Operand *operands, OpSize size,
                            OutputBuffer *out)
 {
