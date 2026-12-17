@@ -3650,7 +3650,6 @@ static bool emit_x86_notneg(const char *m, const Operand *o, OpSize size, Output
     return true;
 }
 
-// SWAP Dn: ror r,16 then test r,r (the 32-bit result sets N,Z; V=C=0).
 // TAS.B: set bit 7 after deriving N/Z from the original byte; V=C=0.
 // Save the condition codes while updating the destination so host logic
 // instructions cannot replace the 68K flags.
@@ -3703,6 +3702,7 @@ static bool emit_x86_tas(const Operand *o, OpSize size, OutputBuffer *out)
     return true;
 }
 
+// SWAP Dn: ror r,16 then test r,r (the 32-bit result sets N,Z; V=C=0).
 static bool emit_x86_swap(const Operand *o, OutputBuffer *out)
 {
     if (!is_dreg(o))
