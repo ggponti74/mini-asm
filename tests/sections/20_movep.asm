@@ -1,5 +1,6 @@
 ; ---- 41: MOVEP spaced-byte word/long transfers ----------------------
         moveq   #41, d3
+MPOFF   equ     2
 
         ; Memory to Dn: .w replaces only the low word.
         lea     buf, a0
@@ -42,11 +43,11 @@
         ; Dn to memory: .l writes four spaced bytes; read them back.
         lea     buf2, a3
         move.l  #$89ABCDEF, d2
-        movep.l d2, 2(a3)
-        movep.l 2(a3), d1
+        movep.l d2, MPOFF(a3)
+        movep.l MPOFF(a3), d1
         cmp.l   #$89ABCDEF, d1
         bne     fail
-        move.b  2(a3), d1
+        move.b  MPOFF(a3), d1
         cmp.b   #$89, d1
         bne     fail
         move.b  4(a3), d1
