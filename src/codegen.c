@@ -3977,8 +3977,6 @@ static void write_slot_access(OutputBuffer *out, uint8_t opcode, int t, int reg)
     write_le(out, g_regfile_base + 4u * (uint32_t)reg, 4);
 }
 
-// Runs the encoder for a two-operand x86 mnemonic: 1 = encoded, 0 = failed,
-// -1 = not one of the mnemonics handled here.
 // MOVEP transfers a word/long as bytes at offsets 0,2,4,6. The
 // displacement wrapper has already turned d(An) into an indirect scratch base.
 static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
@@ -4086,6 +4084,8 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
     return true;
 }
 
+// Runs the encoder for a two-operand x86 mnemonic: 1 = encoded, 0 = failed,
+// -1 = not one of the mnemonics handled here.
 static int x86_dispatch2(const OpcodeEntry *entry, Operand *operands, OpSize size,
                          OutputBuffer *out)
 {
