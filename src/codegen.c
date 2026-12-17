@@ -1005,7 +1005,7 @@ static bool emit_6501_branch(const char *mnemonic, const Operand *op,
         const char *mnemonic;
         uint8_t opcode;
     } branches[] = {
-        {"BRA", 0x80}, {"BCC", 0x90}, {"BCS", 0xB0}, {"BEQ", 0xF0},
+        {"BCC", 0x90}, {"BCS", 0xB0}, {"BEQ", 0xF0},
         {"BMI", 0x30}, {"BNE", 0xD0}, {"BPL", 0x10}, {"BVC", 0x50},
         {"BVS", 0x70},
     };
