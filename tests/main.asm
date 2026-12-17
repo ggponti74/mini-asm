@@ -24,6 +24,7 @@ start:
         include "sections/18_shift_rotate.asm"
         include "sections/19_unary_bitops.asm"
         include "sections/20_movep.asm"
+        include "sections/21_tas.asm"
 
         ; ---- all passed ------------------------------------------
         moveq   #0, d0

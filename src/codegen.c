@@ -3650,6 +3650,58 @@ static bool emit_x86_notneg(const char *m, const Operand *o, OpSize size, Output
     return true;
 }
 
+// TAS.B: set bit 7 after deriving N/Z from the original byte; V=C=0.
+// Save the condition codes while updating the destination so host logic
+// instructions cannot replace the 68K flags.
+static bool emit_x86_tas(const Operand *o, OpSize size, OutputBuffer *out)
+{
+    if (size != SIZE_UNSPEC && size != SIZE_B)
+        return fail("TAS is byte-sized (.b)");
+    if (o->type == OPERAND_REGISTER)
+    {
+        if (!is_dreg(o))
+            return fail("TAS needs a data register or memory operand");
+        int d = x86_reg_code(o->value.reg);
+        if (d == X86_ESP)
+            return fail(ERR_BIT_ESP);
+        unsigned avoid = 1u << d;
+        int r = pick_free(&avoid, true);
+        if (r < 0)
+            return fail(ERR_BIT_NOREG);
+        write_push(out, r);
+        buffer_write(out, 0x89); buffer_write(out, (uint8_t)(0xC0 | (d << 3) | r)); // mov r,d
+        buffer_write(out, 0x81); buffer_write(out, (uint8_t)(0xE0 | r)); write_le(out, 0xFF, 4); // and r,255
+        write_test(out, r, SIZE_B);
+        wr_pushfd(out);
+        buffer_write(out, 0x80); buffer_write(out, (uint8_t)(0xC8 | r)); buffer_write(out, 0x80); // or r8,80h
+        buffer_write(out, 0x81); buffer_write(out, (uint8_t)(0xE0 | d)); write_le(out, 0xFFFFFF00u, 4); // and d,~255
+        buffer_write(out, 0x09); buffer_write(out, (uint8_t)(0xC0 | (r << 3) | d)); // or d,r
+        wr_popfd(out);
+        write_pop(out, r);
+        return true;
+    }
+    if (!operand_is_memory(o->type))
+        return fail("TAS needs a data register or memory operand");
+    int base = x86_reg_code(o->value.reg);
+    if (!plain_base(base))
+        return fail(ERR_MEM_PTR);
+    unsigned avoid = 1u << base;
+    int r = pick_free(&avoid, true);
+    if (r < 0)
+        return fail(ERR_BIT_NOREG);
+    mem_pre(out, o->type, base, 1);
+    write_push(out, r);
+    buffer_write(out, 0x0F); buffer_write(out, 0xB6); write_modrm_mem(out, r, base); // movzx r,byte [base]
+    write_test(out, r, SIZE_B);
+    wr_pushfd(out);
+    buffer_write(out, 0x80); buffer_write(out, (uint8_t)(0xC8 | r)); buffer_write(out, 0x80); // or r8,80h
+    write_store(out, r, base, SIZE_B);
+    wr_popfd(out);
+    write_pop(out, r);
+    mem_post(out, o->type, base, 1);
+    return true;
+}
+
 // SWAP Dn: ror r,16 then test r,r (the 32-bit result sets N,Z; V=C=0).
 static bool emit_x86_swap(const Operand *o, OutputBuffer *out)
 {
@@ -3964,7 +4016,7 @@ static bool spill_capable(const char *m)
            strcmp(m, "CLR") == 0 || strcmp(m, "TST") == 0 ||
            strcmp(m, "AND") == 0 || strcmp(m, "OR") == 0 ||
            strcmp(m, "EOR") == 0 || strcmp(m, "ADDQ") == 0 ||
-           strcmp(m, "SUBQ") == 0 || strcmp(m, "CMPM") == 0 || strcmp(m, "MOVEP") == 0 || strcmp(m, "MULU") == 0 ||
+           strcmp(m, "SUBQ") == 0 || strcmp(m, "CMPM") == 0 || strcmp(m, "MOVEP") == 0 || strcmp(m, "TAS") == 0 || strcmp(m, "MULU") == 0 ||
            strcmp(m, "MULS") == 0 || strcmp(m, "DIVU") == 0 || strcmp(m, "DIVS") == 0 ||
            is_bitop_mnemonic(m);
 }
@@ -4157,6 +4209,8 @@ static int x86_dispatch1(const OpcodeEntry *entry, Operand *operand, OpSize size
         return emit_x86_clrtst(entry->mnemonic, operand, size, out) ? 1 : 0;
     if (strcmp(entry->mnemonic, "NOT") == 0 || strcmp(entry->mnemonic, "NEG") == 0)
         return emit_x86_notneg(entry->mnemonic, operand, size, out) ? 1 : 0;
+    if (strcmp(entry->mnemonic, "TAS") == 0)
+        return emit_x86_tas(operand, size, out) ? 1 : 0;
     if (strcmp(entry->mnemonic, "SWAP") == 0)
         return emit_x86_swap(operand, out) ? 1 : 0;
     if (strcmp(entry->mnemonic, "EXT") == 0)
@@ -5895,6 +5949,23 @@ static bool arm_emit_notneg(const char *m, const Operand *o, OpSize size, Output
     return true;
 }
 
+// TAS.B: N/Z describe the original byte; then set bit 7 without changing flags.
+static bool arm_emit_tas(const Operand *o, OpSize size, OutputBuffer *out)
+{
+    if (size != SIZE_UNSPEC && size != SIZE_B)
+        return fail("TAS is byte-sized (.b)");
+    if (!arm_unary_begin(out, o, SIZE_B,
+                         "TAS needs a data register or memory operand", 4))
+        return false;
+    arm_test_value(out, 0, SIZE_B);
+    if (!arm_clear_cv_flags(out))
+        return false;
+    if (!arm_dp_imm(out, 12, false, 0, 0, 0x80))
+        return false; // orr r0,r0,#0x80
+    arm_unary_end(out, o, SIZE_B, 4);
+    return true;
+}
+
 static bool arm_emit_swap(const Operand *o, OutputBuffer *out)
 {
     if (o->type != OPERAND_REGISTER || o->value.reg >= 8)
@@ -6302,6 +6373,8 @@ static int emit_arm_instruction(const OpcodeEntry *entry, Operand *operands,
         return arm_emit_bcc(m, &operands[0], out) ? 1 : 0;
     if (strcmp(m, "NOT") == 0 || strcmp(m, "NEG") == 0)
         return arm_emit_notneg(m, &operands[0], size, out) ? 1 : 0;
+    if (strcmp(m, "TAS") == 0)
+        return arm_emit_tas(&operands[0], size, out) ? 1 : 0;
     if (strcmp(m, "SWAP") == 0)
         return arm_emit_swap(&operands[0], out) ? 1 : 0;
     if (strcmp(m, "EXT") == 0)

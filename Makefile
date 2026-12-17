@@ -41,6 +41,7 @@ test: $(OUT)
 	sh tests/movem_forms.sh ./$(OUT)
 	sh tests/movea_alias.sh ./$(OUT)
 	sh tests/movep_forms.sh ./$(OUT)
+	sh tests/tas_forms.sh ./$(OUT)
 
 .PHONY: all clean test
 	

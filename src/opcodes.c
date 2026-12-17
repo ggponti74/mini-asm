@@ -140,6 +140,7 @@ static const OpcodeEntry x86_opcode_table[] = {
     // ROXL/ROXR need the X flag, which isn't modelled yet, so they're not here.
     {"NOT", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_BWL},
     {"NEG", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_BWL},
+    {"TAS", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_B},
     {"SWAP", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, SIZES_W},
     {"EXT", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, SIZES_W | SIZES_L},
     {"BTST", 0x00, 1, 1, 2, {OPERAND_REG_OR_IMM, OPERAND_EA_ALT}, SIZES_B | SIZES_L},
@@ -267,6 +268,7 @@ static const OpcodeEntry arm_opcode_table[] = {
     // ROXL/ROXR need the X flag, which isn't modelled yet, so they're not here.
     {"NOT", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_BWL},
     {"NEG", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_BWL},
+    {"TAS", 0x00, 1, 1, 1, {OPERAND_EA_ALT, OPERAND_NONE}, SIZES_B},
     {"SWAP", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, SIZES_W},
     {"EXT", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, SIZES_W | SIZES_L},
     {"BTST", 0x00, 1, 1, 2, {OPERAND_REG_OR_IMM, OPERAND_EA_ALT}, SIZES_B | SIZES_L},
