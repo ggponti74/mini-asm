@@ -258,6 +258,8 @@ static const OpcodeEntry arm_opcode_table[] = {
     {"LINK", 0x00, 1, 1, 2, {OPERAND_REGISTER, OPERAND_IMMEDIATE}, SIZES_W},
     {"UNLK", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, 0},
     {"MOVEM", 0x00, 1, 1, 2, {OPERAND_MOVEM_ARG, OPERAND_MOVEM_ARG}, SIZES_W | SIZES_L},
+    // MOVEP Dn,d16(An) or d16(An),Dn: spaced-byte word/long transfers.
+    {"MOVEP", 0x00, 1, 1, 2, {OPERAND_EA_ALT, OPERAND_EA_ALT}, SIZES_W | SIZES_L},
     // Bit manipulation (same forms as the x86 table above).
     // NOT/NEG <ea>; SWAP Dn; EXT.w/.l Dn
     // BTST/BSET/BCLR/BCHG Dn|#n, Dn (long) or <mem> (byte)
