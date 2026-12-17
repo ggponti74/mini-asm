@@ -71,7 +71,7 @@
 
         ; d16(An) is used as an address only; An itself is unchanged.
         lea     buf, a0
-        movep.w #$1234, 4(a0)
+        movep.w d2, 4(a0)
         lea     buf, a1
         cmpa.l  a1, a0
         bne     fail
