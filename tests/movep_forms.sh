@@ -1,7 +1,7 @@
 #!/bin/sh
 # MOVEP word/long transfers and operand restrictions on both output backends.
-ASM=\${1:-./mini-asm}
-TMP=$(mktemp -d "\${TMPDIR:-/tmp}/mini-asm-movep.XXXXXX") || exit 2
+ASM=${1:-./mini-asm}
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/mini-asm-movep.XXXXXX") || exit 2
 trap 'rm -rf "$TMP"' EXIT
 pass=0
 fail=0
