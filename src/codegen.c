@@ -3964,7 +3964,7 @@ static bool spill_capable(const char *m)
            strcmp(m, "CLR") == 0 || strcmp(m, "TST") == 0 ||
            strcmp(m, "AND") == 0 || strcmp(m, "OR") == 0 ||
            strcmp(m, "EOR") == 0 || strcmp(m, "ADDQ") == 0 ||
-           strcmp(m, "SUBQ") == 0 || strcmp(m, "CMPM") == 0 || strcmp(m, "MULU") == 0 ||
+           strcmp(m, "SUBQ") == 0 || strcmp(m, "CMPM") == 0 || strcmp(m, "MOVEP") == 0 || strcmp(m, "MULU") == 0 ||
            strcmp(m, "MULS") == 0 || strcmp(m, "DIVU") == 0 || strcmp(m, "DIVS") == 0 ||
            is_bitop_mnemonic(m);
 }
@@ -3979,6 +3979,107 @@ static void write_slot_access(OutputBuffer *out, uint8_t opcode, int t, int reg)
 
 // Runs the encoder for a two-operand x86 mnemonic: 1 = encoded, 0 = failed,
 // -1 = not one of the mnemonics handled here.
+// MOVEP transfers a word/long as bytes at offsets 0,2,4,6. The
+// displacement wrapper has already turned d(An) into an indirect scratch base.
+static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
+{
+    const Operand *a = &ops[0], *b = &ops[1];
+    const Operand *mem = operand_is_memory(a->type) ? a : b;
+    const Operand *reg = mem == a ? b : a;
+    bool load = mem == a;
+
+    if (mem->type != OPERAND_IND || reg->type != OPERAND_REGISTER ||
+        reg->value.reg < 0 || reg->value.reg >= 8)
+        return fail("MOVEP requires Dn and d16(An) operands");
+    if (size == SIZE_UNSPEC)
+        size = DEFAULT_OPSIZE;
+    if (size != SIZE_W && size != SIZE_L)
+        return fail("MOVEP is word- or long-sized (.w/.l)");
+    int base = x86_reg_code(mem->value.reg);
+    int data = x86_reg_code(reg->value.reg);
+    if (!plain_base(base) || data < 0 || data == X86_ESP)
+        return fail("MOVEP cannot use this register/address combination on x86");
+
+    bool used[8] = {false};
+    used[base] = true;
+    used[data] = true;
+    int acc = -1, byte_reg = -1;
+    for (int i = 0; i < 4; i++)
+        if (!used[i])
+        {
+            if (acc < 0) acc = i;
+            else if (load) { byte_reg = i; break; }
+            else break;
+        }
+    if (acc < 0 || (load && byte_reg < 0))
+        return fail("no free scratch registers for MOVEP on x86");
+
+    int count = size == SIZE_W ? 2 : 4;
+    buffer_write(out, 0x9C); // pushfd: MOVEP leaves all condition codes unchanged
+    buffer_write(out, (uint8_t)(0x50 + acc));
+    if (load)
+    {
+        buffer_write(out, (uint8_t)(0x50 + byte_reg));
+        // Assemble the bytes in big-endian order.
+        buffer_write(out, 0x31);
+        buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | acc)); // xor acc,acc
+        for (int i = 0; i < count; i++)
+        {
+            write_load(out, byte_reg, base, SIZE_B);
+            if (i)
+            {
+                buffer_write(out, 0xC1);
+                buffer_write(out, (uint8_t)(0xE0 | acc));
+                buffer_write(out, 0x08); // shl acc,8
+            }
+            buffer_write(out, 0x09);
+            buffer_write(out, (uint8_t)(0xC0 | (byte_reg << 3) | acc)); // or acc,byte
+            if (i + 1 < count)
+                write_ptr_adjust(out, base, 2);
+        }
+        if (size == SIZE_W)
+        {
+            buffer_write(out, 0x81);
+            buffer_write(out, (uint8_t)(0xE0 | data)); // and data,FFFF0000h
+            write_le(out, 0xFFFF0000u, 4);
+            buffer_write(out, 0x09);
+            buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | data)); // or data,acc
+        }
+        else
+        {
+            buffer_write(out, 0x89);
+            buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | data)); // mov data,acc
+        }
+        buffer_write(out, (uint8_t)(0x58 + byte_reg));
+    }
+    else
+    {
+        // Copy Dn to a scratch register so shifting never changes the source.
+        buffer_write(out, 0x89);
+        buffer_write(out, (uint8_t)(0xC0 | (data << 3) | acc)); // mov acc,data
+        if (size == SIZE_W)
+        {
+            buffer_write(out, 0xC1);
+            buffer_write(out, (uint8_t)(0xE0 | acc));
+            buffer_write(out, 0x10); // shl acc,16: word's high byte first
+        }
+        for (int i = 0; i < count; i++)
+        {
+            write_store(out, acc, base, SIZE_B);
+            if (i + 1 < count)
+            {
+                buffer_write(out, 0xC1);
+                buffer_write(out, (uint8_t)(0xE8 | acc));
+                buffer_write(out, 0x08); // shr acc,8
+                write_ptr_adjust(out, base, 2);
+            }
+        }
+    }
+    buffer_write(out, (uint8_t)(0x58 + acc));
+    buffer_write(out, 0x9D); // popfd
+    return true;
+}
+
 static int x86_dispatch2(const OpcodeEntry *entry, Operand *operands, OpSize size,
                          OutputBuffer *out)
 {
@@ -3995,6 +4096,8 @@ static int x86_dispatch2(const OpcodeEntry *entry, Operand *operands, OpSize siz
         return emit_x86_logic(entry, operands, size, out) ? 1 : 0;
     if (strcmp(m, "CMPM") == 0)
         return emit_x86_cmpm(operands, size, out) ? 1 : 0;
+    if (strcmp(m, "MOVEP") == 0)
+        return emit_x86_movep(operands, size, out) ? 1 : 0;
     if (strcmp(m, "ADDA") == 0)
         return emit_x86_adda(operands, size, false, out) ? 1 : 0;
     if (strcmp(m, "SUBA") == 0)
@@ -5826,6 +5929,64 @@ static bool arm_emit_ext(const Operand *o, OpSize size, OutputBuffer *out)
 }
 
 // BTST/BSET/BCLR/BCHG: Z := (bit was 0); the other flags stay as they were.
+// MOVEP accesses the bytes of a word/long at successive even offsets.
+static bool arm_emit_movep(const Operand *ops, OpSize size, OutputBuffer *out)
+{
+    const Operand *a = &ops[0], *b = &ops[1];
+    const Operand *mem = operand_is_memory(a->type) ? a : b;
+    const Operand *reg = mem == a ? b : a;
+    bool load = mem == a;
+
+    if (mem->type != OPERAND_DISP || reg->type != OPERAND_REGISTER ||
+        reg->value.reg < 0 || reg->value.reg >= 8)
+        return fail("MOVEP requires Dn and d16(An) operands");
+    if (size == SIZE_UNSPEC)
+        size = DEFAULT_OPSIZE;
+    if (size != SIZE_W && size != SIZE_L)
+        return fail("MOVEP is word- or long-sized (.w/.l)");
+
+    unsigned count = size == SIZE_W ? 2 : 4;
+    arm_mem_begin(out, mem, 4, SIZE_B);
+    if (load)
+    {
+        arm_mov_small(out, 0, 0); // assembled value
+        for (unsigned i = 0; i < count; i++)
+        {
+            arm_mem_transfer(out, true, 1, 4, SIZE_B);
+            if (i)
+                arm_mov_shift(out, 0, 0, false, 8); // lsl r0,r0,#8
+            arm_write_word(out, arm_dp_reg_word(12, false, 0, 0, 1)); // orr r0,r0,r1
+            if (i + 1 < count)
+                arm_pointer_adjust(out, 4, 2);
+        }
+        if (size == SIZE_W)
+        {
+            arm_load_vreg(out, 2, (unsigned)reg->value.reg);
+            arm_mov_shift(out, 2, 2, true, 16); // retain old upper word
+            arm_mov_shift(out, 2, 2, false, 16);
+            arm_write_word(out, arm_dp_reg_word(12, false, 0, 0, 2));
+        }
+        arm_store_vreg(out, 0, (unsigned)reg->value.reg);
+    }
+    else
+    {
+        arm_load_vreg(out, 0, (unsigned)reg->value.reg);
+        if (size == SIZE_W)
+            arm_mov_shift(out, 0, 0, false, 16); // move low word to the high half
+        for (unsigned i = 0; i < count; i++)
+        {
+            arm_mov_shift(out, 1, 0, true, 24); // top byte
+            arm_mem_transfer(out, false, 1, 4, SIZE_B);
+            if (i + 1 < count)
+            {
+                arm_mov_shift(out, 0, 0, false, 8);
+                arm_pointer_adjust(out, 4, 2);
+            }
+        }
+    }
+    return true;
+}
+
 static bool arm_emit_bitop(const char *m, const Operand *operands, OpSize size,
                            OutputBuffer *out)
 {
@@ -6108,6 +6269,8 @@ static int emit_arm_instruction(const OpcodeEntry *entry, Operand *operands,
         return arm_emit_scc(m, &operands[0], size, out) ? 1 : 0;
     if (strcmp(m, "CMPM") == 0)
         return arm_emit_cmpm(operands, size, out) ? 1 : 0;
+    if (strcmp(m, "MOVEP") == 0)
+        return arm_emit_movep(operands, size, out) ? 1 : 0;
     if (strcmp(m, "ADDA") == 0)
         return arm_emit_adda(operands, size, false, out) ? 1 : 0;
     if (strcmp(m, "SUBA") == 0)
