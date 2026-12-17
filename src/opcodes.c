@@ -113,6 +113,8 @@ static const OpcodeEntry x86_opcode_table[] = {
     {"LINK", 0x00, 1, 1, 2, {OPERAND_REGISTER, OPERAND_IMMEDIATE}, SIZES_W},
     {"UNLK", 0x00, 1, 1, 1, {OPERAND_REGISTER, OPERAND_NONE}, 0},
     {"MOVEM", 0x00, 1, 1, 2, {OPERAND_MOVEM_ARG, OPERAND_MOVEM_ARG}, SIZES_W | SIZES_L},
+    // MOVEP Dn,d16(An) or d16(An),Dn: spaced-byte word/long transfers.
+    {"MOVEP", 0x00, 1, 1, 2, {OPERAND_EA_ALT, OPERAND_EA_ALT}, SIZES_W | SIZES_L},
     // Conditional branches (Bcc): opcode bytes are placeholders; codegen.c
     // emits the matching x86 Jcc. BHS = BCC and BLO = BCS (usual aliases).
     {"BHI", 0x00, 1, 1, 1, {OPERAND_LABEL, OPERAND_NONE}, SIZES_BWL},
