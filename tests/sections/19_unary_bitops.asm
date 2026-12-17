@@ -76,10 +76,10 @@
         ; destination value untouched/updated as appropriate.
         move.l  #$00000001, d0
         btst    #0, d0
-        bne     fail
+        beq     fail
         move.l  #$00000001, d0
         btst    #1, d0
-        beq     fail
+        bne     fail
         bset    #1, d0
         bne     fail
         cmp.l   #3, d0
@@ -122,7 +122,7 @@
         addq.l  #1, a1
         cmpa.l  a1, a0
         bne     fail
-        move.b  (a1), d0
+        move.b  -1(a1), d0
         cmp.b   #$08, d0
         bne     fail
         bchg    #3, -1(a1)
