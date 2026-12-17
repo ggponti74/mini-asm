@@ -43,8 +43,8 @@
         lea     buf2, a3
         move.l  #$89ABCDEF, d2
         movep.l d2, 2(a3)
-        movep.l 2(a3), d3
-        cmp.l   #$89ABCDEF, d3
+        movep.l 2(a3), d1
+        cmp.l   #$89ABCDEF, d1
         bne     fail
         move.b  2(a3), d1
         cmp.b   #$89, d1
