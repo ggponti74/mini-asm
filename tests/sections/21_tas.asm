@@ -54,7 +54,8 @@ tas_zero_c_ok:
         cmp.b   #$A2, d0
         bne     fail
         lea     buf2+4, a3
-        move.b  #$11, -(a3)
+        move.b  #$11, 2(a2)
+        lea     buf2+3, a3
         tas.b   -(a3)
         move.b  (a3), d0
         cmp.b   #$91, d0
