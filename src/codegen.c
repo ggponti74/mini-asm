@@ -4024,6 +4024,8 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
         buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | acc)); // xor acc,acc
         for (int i = 0; i < count; i++)
         {
+            buffer_write(out, 0x31);
+            buffer_write(out, (uint8_t)(0xC0 | (byte_reg << 3) | byte_reg)); // clear high bits
             write_load(out, byte_reg, base, SIZE_B);
             if (i)
             {
@@ -4049,7 +4051,6 @@ static bool emit_x86_movep(const Operand *ops, OpSize size, OutputBuffer *out)
             buffer_write(out, 0x89);
             buffer_write(out, (uint8_t)(0xC0 | (acc << 3) | data)); // mov data,acc
         }
-        buffer_write(out, (uint8_t)(0x58 + byte_reg));
     }
     else
     {
