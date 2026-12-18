@@ -11,6 +11,84 @@
         cmpi.w  #7, d3              ; d3 = 11 here, so NOT equal
         beq     fail
 
+        ; ---- ADDA / SUBA address arithmetic -----------------------
+        ; Word sources are sign-extended; long sources are used in full.
+        movea.l #$1000, a2
+        adda.w  #$FFFE, a2
+        cmpa.l  #$0FFE, a2
+        bne     fail
+
+        movea.l #$1000, a2
+        adda.l  #$12345678, a2
+        cmpa.l  #$12346678, a2
+        bne     fail
+
+        movea.l #$1000, a2
+        moveq   #$20, d2
+        adda.w  d2, a2
+        cmpa.l  #$1020, a2
+        bne     fail
+
+        movea.l #$1000, a2
+        movea.l #$30, a3
+        adda.l  a3, a2
+        cmpa.l  #$1030, a2
+        bne     fail
+
+        lea     buf, a0
+        move.l  #$40, (a0)
+        movea.l #$1000, a2
+        adda.l  (a0), a2
+        cmpa.l  #$1040, a2
+        bne     fail
+
+        ; ADDA must leave the condition codes unchanged.
+        moveq   #0, d2
+        cmp.l   #0, d2
+        movea.l #$1000, a2
+        adda.l  #1, a2
+        beq     adda_flags_ok
+        bra     fail
+adda_flags_ok:
+
+        movea.l #$1000, a2
+        suba.w  #$FFFE, a2
+        cmpa.l  #$1002, a2
+        bne     fail
+
+        movea.l #$2000, a2
+        suba.l  #$12345678, a2
+        cmpa.l  #$EDCBA988, a2
+        bne     fail
+
+        movea.l #$1000, a2
+        moveq   #$20, d2
+        suba.w  d2, a2
+        cmpa.l  #$0FE0, a2
+        bne     fail
+
+        movea.l #$1000, a2
+        movea.l #$30, a3
+        suba.l  a3, a2
+        cmpa.l  #$0FD0, a2
+        bne     fail
+
+        lea     buf, a0
+        move.l  #$40, (a0)
+        movea.l #$1000, a2
+        suba.l  (a0), a2
+        cmpa.l  #$0FC0, a2
+        bne     fail
+
+        ; SUBA also preserves the condition codes.
+        moveq   #0, d2
+        cmp.l   #0, d2
+        movea.l #$1000, a2
+        suba.l  #1, a2
+        beq     suba_flags_ok
+        bra     fail
+suba_flags_ok:
+
         ; ---- 12: EXG / PEA / LINK / UNLK -------------------------
         move.l  #$11223344, d0
         move.l  #$55667788, d1
