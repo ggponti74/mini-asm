@@ -18,6 +18,40 @@
 #include <sys/types.h>
 #endif
 
+/* A 6501 symbolic operand may be an EQU expression or a code-label
+   expression. Only expressions made entirely from known EQU names may
+   use zero-page addressing; labels must stay absolute in both passes,
+   including forward references that are not in the symbol table yet. */
+static int expression_uses_code_label(const char *expression)
+{
+  const char *p = expression;
+  while (*p)
+  {
+    if (isalpha((unsigned char)*p) || *p == '_' || *p == '.')
+    {
+      const char *start = p++;
+      while (isalnum((unsigned char)*p) || *p == '_' || *p == '.')
+        p++;
+      /* Do not mistake the x in a 0x hexadecimal literal for a symbol. */
+      if (start > expression && start[-1] == '0' &&
+          (start[0] == 'x' || start[0] == 'X'))
+        continue;
+      size_t length = (size_t)(p - start);
+      char name[128];
+      if (length >= sizeof name)
+        return 1;
+      memcpy(name, start, length);
+      name[length] = '\\0';
+      int32_t equ_value;
+      if (!symtab_find_equ(name, &equ_value))
+        return 1;
+      continue;
+    }
+    p++;
+  }
+  return 0;
+}
+
 static void print_usage(const char *prog)
 {
   fprintf(stderr, "Usage: %s [-t target] [-o output] [--base addr] <source.asm>\n", prog);
@@ -408,6 +442,10 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
     {
       if (ops[i].type == OPERAND_IMMEDIATE && ops[i].symbol)
       {
+        if (opcodes_active_arch_name() &&
+            strcmp(opcodes_active_arch_name(), "6501") == 0 &&
+            expression_uses_code_label(ops[i].symbol))
+          ops[i].is_label_reference = true;
         if (pass == 2)
         {
           long long value;
