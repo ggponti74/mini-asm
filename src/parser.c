@@ -36,6 +36,28 @@ static int parse_6501_register(const char *s, int *reg)
   return 0;
 }
 
+static int parse_6501_branch_group(const char *mnemonic, const char *token, Operand *op)
+{
+  if (strcmp(mnemonic, "BIT") == 0 || mnemonic[0] != 'B')
+    return 0;
+  size_t len = strlen(token);
+  if (len < 3 || token[0] != '(' || token[len - 1] != ')')
+    return 0;
+
+  char expression[128];
+  if (len - 2 >= sizeof(expression))
+    return 0;
+  memcpy(expression, token + 1, len - 2);
+  expression[len - 2] = '\\0';
+
+  op->type = OPERAND_IMMEDIATE;
+  op->value.imm = 0;
+  op->symbol = copy_string(expression);
+  op->is_immediate_prefix = false;
+  op->is_indirect = false;
+  return op->symbol != NULL;
+}
+
 static int parse_6501_indirect(const char *token, Operand *op)
 {
   if (!token || !*token || token[0] != '(')
@@ -617,6 +639,7 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
     ops[count].symbol = NULL;
     ops[count].is_immediate_prefix = false;
     ops[count].is_indirect = false;
+    ops[count].is_label_reference = false;
 
     // classify operand
     int reg;
@@ -625,7 +648,9 @@ size_t extract_operands(const char *line, Operand *ops, size_t max_ops) {
     OperandType mem_type;
     ops[count].disp = 0;
     int ind = (is_z80_arch() || is_6501_arch()) ? 0 : parse_indirect(token, &mem_type, &reg);
-    if (is_6501_arch() && parse_6501_indirect(token, &ops[count])) {
+    if (is_6501_arch() && parse_6501_branch_group(mnemonic, token, &ops[count])) {
+      /* Parentheses group a branch-target expression; they are not indirect. */
+    } else if (is_6501_arch() && parse_6501_indirect(token, &ops[count])) {
       /* handled separately */
     } else if (ind == 1) {
       ops[count].type = mem_type;
