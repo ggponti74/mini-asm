@@ -23,6 +23,12 @@
    is therefore a label reference, including a forward reference. */
 static int expression_uses_code_label(const char *expression)
 {
+  /* A bare symbol retains the traditional absolute encoding, even when it
+     names an EQU constant. Arithmetic expressions made solely from EQU
+     constants may still select zero-page addressing when their value fits. */
+  if (strpbrk(expression, "+-*/%&|^~<>()") == NULL)
+    return 1;
+
   const char *p = expression;
   while (*p)
   {
