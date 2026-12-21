@@ -1165,7 +1165,7 @@ static bool emit_6501_form(const char *mnemonic, const Operand *operands,
         /* Prefer zero page only when this instruction actually has that
            addressing form. Some legal forms (JMP $xx, LDA $xx,Y, etc.)
            exist only in absolute mode even when the address is below $100. */
-        bool use_zero_page = value <= 255 && operand->symbol == NULL &&
+        bool use_zero_page = value <= 255 && !operand->is_label_reference &&
                              m6501_form_opcode(mnemonic, zero_page_mode) != 0;
         mode = use_zero_page ? zero_page_mode : absolute_mode;
     }
