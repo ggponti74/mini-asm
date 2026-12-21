@@ -48,7 +48,7 @@ static int parse_6501_branch_group(const char *mnemonic, const char *token, Oper
   if (len - 2 >= sizeof(expression))
     return 0;
   memcpy(expression, token + 1, len - 2);
-  expression[len - 2] = '\\0';
+  expression[len - 2] = '\0';
 
   op->type = OPERAND_IMMEDIATE;
   op->value.imm = 0;
