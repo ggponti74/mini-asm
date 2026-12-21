@@ -18,6 +18,40 @@
 #include <sys/types.h>
 #endif
 
+/* Return true when a symbolic expression contains a code-label name.
+   EQU names are already defined when they are used; an unknown identifier
+   is therefore a label reference, including a forward reference. */
+static int expression_uses_code_label(const char *expression)
+{
+  const char *p = expression;
+  while (*p)
+  {
+    if (isalpha((unsigned char)*p) || *p == '_' || *p == '.')
+    {
+      const char *start = p++;
+      while (isalnum((unsigned char)*p) || *p == '_' || *p == '.')
+        p++;
+      /* Skip hexadecimal digits after a numeric prefix. */
+      if ((start > expression && start[-1] == '0' &&
+           (start[0] == 'x' || start[0] == 'X')) ||
+          (start > expression && start[-1] == 36))
+        continue;
+      size_t length = (size_t)(p - start);
+      char name[128];
+      if (length >= sizeof(name))
+        return 1;
+      memcpy(name, start, length);
+      name[length] = 0;
+      int32_t equ_value;
+      if (!symtab_find_equ(name, &equ_value))
+        return 1;
+      continue;
+    }
+    p++;
+  }
+  return 0;
+}
+
 static void print_usage(const char *prog)
 {
   fprintf(stderr, "Usage: %s [-t target] [-o output] [--base addr] <source.asm>\n", prog);
@@ -408,6 +442,10 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
     {
       if (ops[i].type == OPERAND_IMMEDIATE && ops[i].symbol)
       {
+        const char *active_arch = opcodes_active_arch_name();
+        if (active_arch && strcmp(active_arch, "6501") == 0 &&
+            expression_uses_code_label(ops[i].symbol))
+          ops[i].is_label_reference = true;
         if (pass == 2)
         {
           long long value;
