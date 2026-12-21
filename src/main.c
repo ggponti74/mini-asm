@@ -521,6 +521,7 @@ static int assemble_source(FILE *src, const char *source_path, int pass,
       if (opcodes_active_arch_name() &&
           strcmp(opcodes_active_arch_name(), "6501") == 0)
         ops[i].symbol = ops[i].value.label;
+      ops[i].is_label_reference = true;
       ops[i].type = OPERAND_IMMEDIATE;
       ops[i].value.imm = addr;
     }
